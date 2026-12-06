@@ -16,7 +16,6 @@ out/
 *.flac
 # local cleanup snapshot (285 MB, not part of the project)
 .backup/
-.workbuddy/
 # PowerPoint lock file
 ~$*.pptx
 # local work diary written by the workbuddy plugin
