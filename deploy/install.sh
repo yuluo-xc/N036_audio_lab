@@ -40,6 +40,15 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq python3-venv python3-pip git ffmpeg curl ca-certificates >/dev/null
 
+# ---------- 1b. 小内存机型加 swap ----------
+MEM_MB=$(awk '/MemTotal/{printf "%d", $2/1024}' /proc/meminfo)
+if [ "$MEM_MB" -lt 1800 ] && [ ! -f /swapfile ]; then
+  log "内存仅 ${MEM_MB}MB，创建 2G swap 防止 pip 安装/处理音频时 OOM"
+  fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+  chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
 # ---------- 2. 复制代码 ----------
 log "安装到 $INSTALL_DIR"
 mkdir -p "$INSTALL_DIR"
