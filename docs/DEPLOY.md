@@ -43,12 +43,35 @@ docker compose logs -f
 
 ## 3. 华为云 ECS（作业要求 10 分的那一项）
 
-1. 自己账号准备 Ubuntu/Debian ECS，安装 Docker + Compose；**无需 GPU 实例**。先小规模实测 CPU/内存再定规格，不要按显卡型号估。
-2. 上传程序包（或 `git clone`），按第 2 节设置 `.env`。**不要上传**私人录音、`.venv`、论文 PDF。
-3. 启动 Compose；先用 SSH 隧道验证 `127.0.0.1:8000` 可用，再考虑对外。
-4. 参考 `deploy/nginx.conf` 加反向代理，把 `YOUR_DOMAIN` 换成自己的域名；**正式公网使用前必须配 HTTPS**——Basic 认证不会加密口令。
-5. 安全组只放行需要的 HTTPS 入口，尽量限制来源 IP；不要把 8000 端口直接对全网开放。
-6. 留证据：云端访问截图、`/api/health` 返回、实例规格、部署步骤、耗时。这些是"已完成部署"的凭据，缺一不可。
+> 脚本与文档已备，**云上实例截至 2026-12-06 尚未创建**。这一步必须用组内自己的云账号完成，实例截图是"部署完成"的唯一凭据。
+
+### 3.1 快速路径（推荐）：一条命令装成 systemd 服务
+
+1. 控制台创建 ECS：地域就近；镜像 **Ubuntu 24.04 LTS**（22.04 自带 Python 3.10，低于工程要求的 3.11）；规格 `s6.small.1`（1 核 2 GB）足够，**无需 GPU**；分配弹性公网 IP。
+2. 安全组入方向：`22`（来源尽量限自己 IP）+ `8000`（演示期间可 `0.0.0.0/0`）。
+3. 控制台"远程登录"或本机 `ssh root@<公网IP>` 登录，然后：
+
+```bash
+apt-get update && apt-get install -y git
+git clone https://github.com/yuluo-xc/N036_audio_lab.git /opt/src
+cd /opt/src && bash deploy/install.sh
+```
+
+`deploy/install.sh` 会依次：装 `python3-venv/ffmpeg` → 复制代码到 `/opt/n036_audio_lab` → 建 venv 装依赖 → 建系统账号 `n036svc` → 生成随机口令写入 `/etc/n036/n036.env`（权限 600）→ 注册并启动 `n036.service`（监听 `0.0.0.0:8000`）→ 健康检查并打印访问地址、用户名与口令。
+改端口/目录：`PORT=8080 INSTALL_DIR=/opt/x bash deploy/install.sh`；国内 pip 慢可加 `PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/`。
+运维：`journalctl -u n036 -f`、`systemctl restart n036`、`systemctl stop n036`（演示完可随时停，按需计费关机不收费）。
+
+4. 浏览器打开 `http://<公网IP>:8000`，Basic 认证登录（用户名默认 `n036`）。
+
+### 3.2 手工路径（讲原理 / 不想用脚本）
+
+1. 自己的 Ubuntu/Debian ECS（无需 GPU）。先小规模实测 CPU/内存再定规格，不要按显卡型号估。
+2. `apt install -y python3-venv git ffmpeg`；`git clone` 后 `python3 -m venv .venv && . .venv/bin/activate && pip install .`。**不要上传**私人录音、`.venv`、论文 PDF。
+3. `export N036_PASSWORD=<长随机串>` 后 `python -m audio_watermark serve --host 0.0.0.0 --port 8000`；绑非回环地址不设口令会启动即报错（`audio_watermark/cli.py` 的保护）。
+4. 也可按第 2 节用 Docker Compose（本机未做过完整镜像构建验证）。
+5. 想加反向代理/HTTPS 用 `deploy/nginx.conf`，把 `YOUR_DOMAIN` 换成自己的域名。**Basic 认证不加密口令**，正式公网前应配 HTTPS；国内域名需备案，课程演示可只在报告里如实声明"端口直连、未配 HTTPS"。
+6. 安全组尽量限制来源 IP。
+7. 留证据（缺一不可）：实例页（规格/区域/公网 IP）、安全组规则、服务启动日志、浏览器首页、`/api/health` 返回、一次 detect/recover 结果截图。
 
 ### 安全检查表
 

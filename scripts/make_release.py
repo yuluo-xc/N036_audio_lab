@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PATTERNS = ["README.md", "pyproject.toml", "requirements.txt", "constraints-tested.txt", "*.cmd", "Dockerfile", "compose.yaml", ".dockerignore", ".gitignore",
             "audio_watermark/*.py", "audio_watermark/presets/*.json", "audio_watermark/static/*",
             "configs/*.json", "docs/*.md", "tests/*.py", "examples/*.py",
-            "scripts/*.py", "scripts/analysis/*.py", "deploy/*.conf"]
+            "scripts/*.py", "scripts/analysis/*.py", "deploy/*.conf", "deploy/*.sh"]
 
 
 def main():

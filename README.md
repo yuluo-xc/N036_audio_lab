@@ -50,6 +50,8 @@ py -3.11 -m venv .venv
 
 > 这是**合成谐波/噪声**，不是语音。恢复指标不高、某些组被阈值跳过都是正常行为；`--force` 属于单独策略，不要当成默认结果。
 
+**云上部署（华为云 ECS）**：仓库自带一键脚本，Ubuntu 24.04 上 `git clone` 后 `bash deploy/install.sh` 即可装成 systemd 服务并打印访问口令，步骤与验收截图清单见 [docs/DEPLOY.md](docs/DEPLOY.md) §3。
+
 ---
 
 ## 3. 命令行速查

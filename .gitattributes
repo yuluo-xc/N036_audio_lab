@@ -1,0 +1,5 @@
+# Line endings: shell scripts must stay LF to run on Linux; batch files stay CRLF.
+* text=auto
+*.sh    text eol=lf
+*.cmd   text eol=crlf
+*.conf  text eol=lf
