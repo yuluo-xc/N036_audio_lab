@@ -1,6 +1,6 @@
 # 部署说明（本地 / Docker / 华为云 ECS）
 
-三个层次，按需要走到哪一步。**配置文件不等于部署成功**：仓库里有 Docker 与反向代理配置，但云上实际部署、HTTPS、截图仍需组内完成。
+三个层次，按需要走到哪一步。**配置文件不等于部署成功**：仓库里有 Docker 与反向代理配置；华为云 ECS 已实际部署并验证（见 §3.0），Docker 构建与 HTTPS 仍未实测。
 
 ---
 
@@ -43,11 +43,20 @@ docker compose logs -f
 
 ## 3. 华为云 ECS（作业要求 10 分的那一项）
 
-> 脚本与文档已备，**云上实例截至 2026-12-06 尚未创建**。这一步必须用组内自己的云账号完成，实例截图是"部署完成"的唯一凭据。
+### 3.0 已验证的实例（2026-12-06）
+
+组内实例已部署并通过浏览器全流程验证，实测记录见报告附录 D.6：
+
+- 华北-北京四 / 可用区 1，`s6.medium.2`（1 vCPU / 2 GiB、100% CPU 基准），Ubuntu 24.04 server 64bit，系统盘 40 GiB，按需带宽 5 Mbit/s
+- 弹性公网 IP `124.70.92.208`；安全组 `Sys-WebServer` 放行 `TCP:8000`（源 `0.0.0.0/0`）
+- `systemctl status n036` → `active (running)` / `enabled`；`/api/health` 不带凭据返回 401（认证已开），带口令返回 200
+- 运维命令：`grep -E '^N036_(USER|PASSWORD)=' /etc/n036/n036.env` 查看凭据；改口令后 `systemctl restart n036`；演示完 `systemctl stop n036`
+
+复现同样环境时有两条已知坑（均已修入脚本）：① 直连 PyPI 会 `Read timed out`，用 §3.1 的镜像配置；② 健康检查对"认证开启后的 401"应视为服务正常。
 
 ### 3.1 快速路径（推荐）：一条命令装成 systemd 服务
 
-1. 控制台创建 ECS：地域就近；镜像 **Ubuntu 24.04 LTS**（22.04 自带 Python 3.10，低于工程要求的 3.11）；规格 `s6.small.1`（1 核 2 GB）足够，**无需 GPU**；分配弹性公网 IP。
+1. 控制台创建 ECS：地域就近；镜像 **Ubuntu 24.04 LTS**（22.04 自带 Python 3.10，低于工程要求的 3.11）；规格选**通用计算型 `s6.medium.2`（1 vCPU / 2 GiB）**——注意 `s6.small.1` 是 1 GiB，`t6.*` 是突发性能实例（CPU 有基准限制），都不合适；**无需 GPU**；分配弹性公网 IP，带宽 1–5 Mbit/s 足够。
 2. 安全组入方向：`22`（来源尽量限自己 IP）+ `8000`（演示期间可 `0.0.0.0/0`）。
 3. 控制台"远程登录"或本机 `ssh root@<公网IP>` 登录，然后：
 
@@ -95,3 +104,6 @@ cd /opt/src && bash deploy/install.sh
 | `unsupported_alignment` | 上传的音频长度变了；本工程没有盲重同步 |
 | 容器里没声音/没图表 | 容器只跑服务，图表由服务端生成，检查 volume 权限 |
 | 云上很慢 | 单进程 + BLAS 单线程；小规格 CPU 跑 5 s 音频 × 数十 case 会明显变慢，属预期 |
+| `pip` 报 `ReadTimeoutError ... files.pythonhosted.org` | 直连 PyPI 不通。写 `/etc/pip.conf`（`index-url = https://mirrors.huaweicloud.com/repository/pypi/simple`、`trusted-host` 同步、`timeout=120`、`retries=5`）后重跑脚本；新脚本已内置镜像默认值 |
+| 脚本报"健康检查失败"，但 `systemctl status` 显示 `active (running)` | 多半是 Basic 认证开启后 `/api/health` 返回 **401**，不带凭据的 curl 被当成失败。401 即服务正常；新脚本已接受 401 并带口令复验 |
+| 换口令后浏览器仍提示旧口令 | Basic 认证凭据被缓存：关闭全部标签页重开，或换无痕窗口 |

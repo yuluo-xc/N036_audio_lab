@@ -50,7 +50,8 @@ py -3.11 -m venv .venv
 
 > 这是**合成谐波/噪声**，不是语音。恢复指标不高、某些组被阈值跳过都是正常行为；`--force` 属于单独策略，不要当成默认结果。
 
-**云上部署（华为云 ECS）**：仓库自带一键脚本，Ubuntu 24.04 上 `git clone` 后 `bash deploy/install.sh` 即可装成 systemd 服务并打印访问口令，步骤与验收截图清单见 [docs/DEPLOY.md](docs/DEPLOY.md) §3。
+**云上部署（华为云 ECS，2026-12-06 已完成实测）**：Ubuntu 24.04 上 `git clone` 后 `bash deploy/install.sh`，一键装成 systemd 服务（开机自启、Basic 认证）并打印访问口令。
+**在线演示**：<http://124.70.92.208:8000> —— 用户名 `n036`，口令由组长在服务器 `/etc/n036/n036.env` 中维护，**不写进仓库**；演示实例可能随时关闭，长期可用的部署步骤见 [docs/DEPLOY.md](docs/DEPLOY.md) §3。实测记录见报告附录 D.6。
 
 ---
 
@@ -133,8 +134,8 @@ N036_audio_lab/
 - **必须** Python 3.11/3.12 64 位；依赖见 `pyproject.toml`，`constraints-tested.txt` 是实测通过的版本组合（不锁传递依赖）。
 - **可选** FFmpeg（MP3/AAC/Opus 攻击；缺了会跳过并记 skipped）、PESQ/STOI（`pip install -e ".[speech]"`；Windows 装 PESQ 需 MSVC）。
 - 默认单进程、BLAS 单线程（避免笔记本多线程复制矩阵/过热）；无 GPU 路径。
-- 网页只监听 `127.0.0.1`；对外暴露必须设 `N036_PASSWORD` 并加 HTTPS 反向代理。上传限制 16 MiB / 30 秒。
-- 未实现：真实删插后的盲重同步、Docker/华为云实际部署（配置文件不等于部署成功）、GPU 加速、人工 MOS/ABX 评分。
+- 网页默认只监听 `127.0.0.1`；对外暴露必须设 `N036_PASSWORD`（云上演示即 `0.0.0.0` + Basic 认证 + HTTP；生产环境应加 HTTPS 反向代理）。上传限制 16 MiB / 30 秒。
+- 未实现：真实删插后的盲重同步、Docker 构建实测、HTTPS/反向代理、GPU 加速、人工 MOS/ABX 评分。
 
 ### 常见故障
 
@@ -160,11 +161,12 @@ N036_audio_lab/
 | 核心方法复现（25） | 分帧分组→DCT 压缩→行归一化高斯测量→量化→双通道 DWT 嵌入→盲检测定位→组级恢复，含 3 个预设与逐模块说明 | 已完成 |
 | 实验结果验证（10） | 190 case 正式实验 + 777 case 三预设全量 + 消融/鲁棒性/阈值，`run.json` 记录 code_hash 与环境 | 已完成 |
 | 案例可视化与结果分析（10） | 波形/频谱图、`charts.json`、§3.5/§4 的定量归因（含失败根因） | 已完成 |
-| 部署华为云（10） | `Dockerfile`/`compose.yaml`/`deploy/nginx.conf` 已备；**云上实际部署与截图为待办** | 未完成 |
+| 部署华为云（10） | 华为云 ECS（s6.medium.2 / Ubuntu 24.04）已部署：`deploy/install.sh` 一键装成 systemd 服务 + Basic 认证，实测 <http://124.70.92.208:8000> 全流程；另备 `Dockerfile`/`compose.yaml`/`deploy/nginx.conf` | 已完成 |
 | readme（5） | 本文件 | 已完成 |
 | 加分项（≤15） | 真实场景问题（转码误报）、控制实验、机理分析、已证伪的改进方案，汇总在报告附录 E | 已完成 |
 
-**待办（组内）**：云账号与 ECS 真实部署截图、GitHub 提交（本工程未 push）、9 分钟汇报分工、互评问卷。数据不进包，大文件在 readme 声明网盘链接即可。
+**已完成（2026-12-06）**：GitHub 建仓并 push（<https://github.com/yuluo-xc/N036_audio_lab>）、华为云 ECS 真实部署 + 浏览器全流程验证 + 5 张证据截图。
+**待办（组内）**：队友机器上重跑 `01_setup`/`02_smoke`、数据准备与 `dev` 调参冻结回传、Docker 构建实测、9 分钟汇报分工、互评问卷。数据不进包，大文件在 readme 声明网盘链接即可。
 
 ---
 
@@ -172,5 +174,5 @@ N036_audio_lab/
 
 - 论文原文、作者私有语料、作者源码均未获得；本工程是依据论文正文与公式的**独立实现**，所有偏离都写在 `docs/ASSUMPTIONS.md`。
 - 所有实验数字来自本机 `.venv` 实际运行，`outputs/` 保留 `run.json`（含环境、code_hash、样本 SHA256）、`metrics.csv`、`checkpoints/`。
-- 未做人工 MOS/ABX、未在队友硬件与云端验证、未实现盲重同步——这些项目**没有**被包装成已完成。
+- 未做人工 MOS/ABX、未在队友硬件上验证、未做 Docker 构建与 HTTPS——这些项目**没有**被包装成已完成；云端部署是课程演示环境（HTTP + Basic 认证），不宣称生产级可用。
 - 语料只使用公开可下载的替代数据（LibriSpeech 小规模子集 + 公开 CET4 听力），授权遵循提供方条款；原始音频与下载链接不入包。

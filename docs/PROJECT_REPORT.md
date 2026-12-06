@@ -31,6 +31,7 @@
 | 预设 / 套件 | `audio_watermark/presets/` 3 个（算法参数）；`configs/` 11 个（实验编排） |
 | 正式实验 | 190 case（tampering）+ 777 case（三预设 × 两语料 × 7 攻击）+ 消融/鲁棒性/阈值/正交化对照/STOI pilot |
 | 证据目录 | `outputs/` 保留报告引用过的 30 余个 run（`run.json` 含环境与 `code_hash`、`metrics.csv`、`checkpoints/`、`summary.json`）；其余归档在 `outputs/_archive/` |
+| 云上部署 | 华为云 ECS（华北-北京四、`s6.medium.2` 1 vCPU/2 GiB、Ubuntu 24.04、按需带宽）：`deploy/install.sh` 一键装成 systemd 服务（开机自启、Basic 认证），2026-12-06 实测 `http://124.70.92.208:8000` 浏览器全流程通过（详见附录 D.6） |
 | 文档 | 本报告 + `README.md` + `docs/ASSUMPTIONS.md` + `docs/EXPERIMENTS.md` + `docs/DEPLOY.md`（共 5 份，替代原先散落的 27 份 markdown） |
 
 ### 0.2 交付包边界
@@ -50,7 +51,7 @@
 ### 0.4 已知冗余与已知缺口
 
 - 冗余（刻意保留，不再扩展）：`metrics.pesq_score`/`stoi_score`、`attacks.shear_segment`/`random_segment_tamper` 无调用者；`pipeline.evaluate_case`/`blind_codec_gain` 仅内部调用；`examples/demo.py` 与 `02_smoke.cmd` 是 CLI `demo` 的快捷方式。
-- 缺口（如实列出，未包装为完成）：MP3/AAC 64 kbps 下的半脆弱性、真实删除/插入的盲重同步、华为云实际部署与截图、GitHub 提交、人工 ABX/MOS 听测、队友硬件与 Docker 实测、PESQ 数值。
+- 缺口（如实列出，未包装为完成）：MP3/AAC 64 kbps 下的半脆弱性、真实删除/插入的盲重同步、Docker 构建实测、HTTPS/反向代理、人工 ABX/MOS 听测、队友硬件实测、PESQ 数值。
 
 ---
 
@@ -388,7 +389,7 @@ MP3 128 kbps 的 BER 为 0.033，说明水印在较高码率压缩下仍可提�
 - 未实现长度变化后的盲重同步恢复；`unsupported_alignment` 是拒绝而非能力；
 - `recovered=True` 只表示产生了估计，不代表改善（阈值套件已出现 −2.49 dB 案例）；
 - 本系统不是密码学认证系统：XOR 自洽不构成内容完整性证明，PRNG 亦非安全密钥源；
-- 未实际部署到华为云，相关文件只是配置示例；Docker 构建未在本次验证；
+- 已部署到华为云 ECS 作课程演示（HTTP + Basic 认证、单实例 systemd 托管，附录 D.6），但**不是**生产级部署：无 TLS、无反向代理与监控，Docker 构建未在本次验证；
 - **半脆弱性的一维缺失**：对无篡改的 MP3 转码与 8 kHz 降采样 100% 误报，论文的"抗良性处理"目标在本实现中未达成，且原版与改进版均如此；
 - `cs_recovery` 与 `essay_opti` 均为**未达标的候选**：前者在真实语料上仅 +0.8 dB，后者七种方案全部误报超标，均不可作为"改进成功"写入结论。
 
@@ -571,11 +572,11 @@ LL 载荷 = 同步码 7 + 组号 16 + L；L = W⊕R 与 W 等长。位宽 8→W/
 
 ## 附录 B：交付、打包与自检
 
-- **交付包内容**：`scripts/make_release.py` 按白名单打包（`README.md`、`pyproject.toml`、依赖与约束文件、4 个 `.cmd`、`Dockerfile`/`compose.yaml`/`.dockerignore`/`.gitignore`、`audio_watermark/{*.py,presets/*.json,static/*}`、`configs/*.json`、`docs/*.md`、`tests/*.py`、`examples/*.py`、`scripts/*.py`、`scripts/analysis/*.py`、`deploy/*.conf`），同时写出 `MANIFEST_SHA256.json` 与 zip 的 `.sha256`。`data/`、`outputs/`、`.venv/`、论文 PDF、课程 PPT、`essay_opti/`、`.backup/` 均不进包。
+- **交付包内容**：`scripts/make_release.py` 按白名单打包（`README.md`、`pyproject.toml`、依赖与约束文件、4 个 `.cmd`、`Dockerfile`/`compose.yaml`/`.dockerignore`/`.gitignore`、`audio_watermark/{*.py,presets/*.json,static/*}`、`configs/*.json`、`docs/*.md`、`tests/*.py`、`examples/*.py`、`scripts/*.py`、`scripts/analysis/*.py`、`deploy/*.conf`、`deploy/*.sh`），同时写出 `MANIFEST_SHA256.json` 与 zip 的 `.sha256`。`data/`、`outputs/`、`.venv/`、论文 PDF、课程 PPT、`essay_opti/`、`.backup/` 均不进包。
 - **交付预设**：只有 3 个（`paper_faithful`、`best_recovery`、`best_balanced`）。12 个诊断/历史预设（`stable_baseline`、`cs_recovery`、`high_fidelity12/16`、`adaptive_ridge`、`robust_head/primary`、`energy_rank` 等）已从交付包移除，备份在 `outputs/_archive/2026-12-02/removed_presets/`，结论见 §4.6–§4.9，且文档中不再把它们写成"可用预设"。
 - **自检命令**：`python -m audio_watermark doctor`（环境与可选依赖）、`python -m pytest tests -q`（41 个用例）、`scripts/verify_release.py --zip <zip> --out <新目录> --shared-deps`（解压→zip 安全校验→逐条哈希→建 venv→重装→pytest→CLI demo）。
 - **入口验证**：`01_setup.cmd`、`02_smoke.cmd`、`03_web.cmd`、`04_experiments.cmd` 与网页 `/api/health` 均在本机实际运行通过（记录见附录 D）。
-- **未完成（组内待办）**：华为云 ECS 真实部署与截图、GitHub 提交（本工程未 push）、9 分钟汇报分工与互评问卷、队友机器上重跑 smoke、Docker 与云环境实测。原始完整待办台账已并入下表。
+- **未完成（组内待办）**：9 分钟汇报分工与互评问卷、队友机器上重跑 `01_setup`/`02_smoke`、数据准备与 `dev` 调参冻结回传、Docker 构建实测、HTTPS/反向代理。**已完成**：GitHub 建仓与 push（<https://github.com/yuluo-xc/N036_audio_lab>）、华为云 ECS 实际部署与浏览器验证（附录 D.6）。原始完整待办台账已并入下表。
 
 | 待办 | 谁 | 状态 |
 |---|---|---|
@@ -584,8 +585,8 @@ LL 载荷 = 同步码 7 + 组号 16 + L；L = W⊕R 与 W 等长。位宽 8→W/
 | 数据准备：下载 LibriSpeech `dev-clean`/`test-clean`，按 `docs/EXPERIMENTS.md` §2 生成 manifest | 交接同学 | 未完成 |
 | 在 dev 上做消融并冻结最终配置，把 `run.json`/`metrics.csv`/`summary.json` 回传 | 交接同学 | 未完成 |
 | 安装 FFmpeg 并验证 mp3/aac/opus 编码；需要 STOI/PESQ 时装 `.[speech]` | 交接同学 | 未完成 |
-| 云账号准备、ECS 部署、HTTPS、安全组与访问截图 | 组长/组员 | 未完成 |
-| GitHub 建仓并提交（大文件走网盘，readme 声明链接） | 组长/组员 | 未完成 |
+| 云账号准备、ECS 部署、安全组与访问截图 | 组长/组员 | **已完成 2026-12-06**（附录 D.6；HTTPS 未做） |
+| GitHub 建仓并提交（大文件走网盘，readme 声明链接） | 组长/组员 | **已完成 2026-12-06**（仓库仅 336 KB，无需网盘） |
 | 9 分钟汇报：每人轮流讲个人工作；互评问卷（每人 ≤50 字贡献说明） | 全组 | 未完成 |
 
 原则不变：不能因为"有入口脚本/有 Dockerfile"就把对应实验或部署勾成完成。
@@ -598,7 +599,7 @@ LL 载荷 = 同步码 7 + 组号 16 + L；L = W⊕R 与 W 等长。位宽 8→W/
 - 未安装的可选依赖记为缺测而非 0；不支持的攻击记为 `unsupported_alignment` 而非跳过或成功；失败/跳过 case 全部保留在记录中；
 - 作者源码与私有语料均未获得；论文中文译文（由组内翻译，用于核对公式编号）因版权原因不随包分发，归档在 `outputs/_archive/docs-superseded/`，正文只引用其公式编号；
 - `essay_opti/` 研究分支（RS/CRC/双副本 7 个候选）已放弃，代码与材料归档在 `outputs/_archive/essay_opti/`，本文只保留"全部 `meets_dev_fpr=false`"的结论，不宣称其为成功改进；
-- 本报告不宣称达到论文指标、不宣称算法具有密码学安全性、不宣称完成云端部署；2026-12-06 整理中修正的 5 处数字与 6 处文档-实现不符，均在正文或本文档中注明原因，不静默改数。
+- 本报告不宣称达到论文指标、不宣称算法具有密码学安全性；云端部署已实测但明确限定为**课程演示环境**（HTTP + Basic 认证、单实例），不宣称生产级可用；2026-12-06 整理中修正的 5 处数字与 6 处文档-实现不符，均在正文或本文档中注明原因，不静默改数。
 
 ## 附录 D：自测与验证记录
 
@@ -655,7 +656,26 @@ LL 载荷 = 同步码 7 + 组号 16 + L；L = W⊕R 与 W 等长。位宽 8→W/
 
 ### D.5 未做项
 
-未下载运行 AISHELL-1/GTZAN 或作者私有语料；PESQ 数值未测；人工 MOS/ABX 未组织（用户决定不做）；未在其它 GPU 机型验证（工程无 CUDA 路径）；未做 Docker/华为云实测；未实现真实删除/插入的盲重同步。
+未下载运行 AISHELL-1/GTZAN 或作者私有语料；PESQ 数值未测；人工 MOS/ABX 未组织（用户决定不做）；未在其它 GPU 机型验证（工程无 CUDA 路径）；Docker 构建与 HTTPS 反向代理未实测（华为云 ECS 部署已做，见 D.6）；未实现真实删除/插入的盲重同步。
+
+### D.6 云上部署验证（2026-12-06 实测，华为云 ECS）
+
+| 项 | 实测值 |
+|---|---|
+| 实例 | 华北-北京四 / 可用区 1，`s6.medium.2`（1 vCPU / 2 GiB，通用计算型），Ubuntu 24.04 server 64bit，系统盘 40 GiB 通用型 SSD |
+| 网络 | 弹性公网 IP `124.70.92.208`；安全组 `Sys-WebServer` 入方向新增 `TCP:8000 源 0.0.0.0/0`（原有 22/80/443/3389/ICMP） |
+| 安装 | `git clone` 到 `/opt/src` → `bash deploy/install.sh`：apt 依赖、Python 3.12 venv、从华为云 PyPI 镜像装完全部依赖、写 `/etc/n036/n036.env`（`chmod 600`）、注册 systemd `n036.service`（`Restart=always`、`CPUQuota=200%`、`User=n036svc`） |
+| 服务状态 | `systemctl status n036` → `active (running)`、`enabled`（开机自启）；常驻内存约 82.8 MB |
+| 认证 | 不带凭据 `GET /api/health` → **401**（认证已开启）；带 `-u n036:***` → 200 `{"status":"ok",...}` |
+| 浏览器全流程 | `http://124.70.92.208:8000` 登录后：合成示例 → 嵌入 → 指定区间置零 → 检测定位（帧级表 + flagged frame 波形与频谱图）→ 恢复估计，全流程成功；静态资源 `style.css`/`app.js` 返回 200（`favicon.ico` 404 无害） |
+| 证据截图 | 5 张：实例列表页、安全组入方向规则、云上首页（地址栏含公网 IP）、帧级定位/恢复图、`systemctl status`（由组内保存，不入仓库以免暴露地址与运行状态） |
+
+**部署过程中真实遇到并修复的两个问题**（保留记录，避免"配置文件领先于现实"）：
+
+1. `pip` 直连 PyPI 超时：`ReadTimeoutError: HTTPSConnectionPool(host='files.pythonhosted.org', port=443)`。原因：旧脚本 `pip install -U pip` 未走镜像且 `sudo -u` 会剥离未显式传递的 `PIP_*` 环境变量。修复：写入 `/etc/pip.conf`（`index-url = https://mirrors.huaweicloud.com/repository/pypi/simple`、`timeout=120`、`retries=5`），并让脚本内置镜像默认值与失败回退（提交 `2f57a31`）。
+2. 健康检查把**认证开启后的 401** 误判为服务失败（服务其实 `Active: running`、`Uvicorn running on 0.0.0.0:8000`，journalctl 全是 `"GET /api/health" 401`）。修复：健康检查接受 200/401，401 时再用口令复验，失败时自动打印 `systemctl status`/`journalctl`/端口状态（提交 `2adcea6`、`d24c3e8`）。
+
+**诚实边界**：该部署是课程演示环境——HTTP 无 TLS、口令由组内维护、单实例无反向代理/监控/备份；不宣称生产级可用。
 
 ## 附录 E：加分项证据汇总
 
