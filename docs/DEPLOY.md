@@ -58,7 +58,7 @@ cd /opt/src && bash deploy/install.sh
 ```
 
 `deploy/install.sh` 会依次：装 `python3-venv/ffmpeg` → 复制代码到 `/opt/n036_audio_lab` → 建 venv 装依赖 → 建系统账号 `n036svc` → 生成随机口令写入 `/etc/n036/n036.env`（权限 600）→ 注册并启动 `n036.service`（监听 `0.0.0.0:8000`）→ 健康检查并打印访问地址、用户名与口令。
-改端口/目录：`PORT=8080 INSTALL_DIR=/opt/x bash deploy/install.sh`；国内 pip 慢可加 `PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/`。
+改端口/目录：`PORT=8080 INSTALL_DIR=/opt/x bash deploy/install.sh`。脚本默认用华为云 PyPI 镜像装依赖（失败自动重试清华镜像）——国内直连 PyPI 常报 `Read timed out`，这是最常见的一处坑；需要别的源就 `PIP_INDEX_URL=https://pypi.org/simple bash deploy/install.sh`。
 运维：`journalctl -u n036 -f`、`systemctl restart n036`、`systemctl stop n036`（演示完可随时停，按需计费关机不收费）。
 
 4. 浏览器打开 `http://<公网IP>:8000`，Basic 认证登录（用户名默认 `n036`）。

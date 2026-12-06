@@ -7,7 +7,7 @@
 # 可选环境变量：
 #   INSTALL_DIR=/opt/n036_audio_lab   安装目录（默认 /opt/n036_audio_lab）
 #   PORT=8000                         监听端口（默认 8000）
-#   PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/   国内镜像加速
+#   PIP_INDEX_URL=https://pypi.org/simple   覆盖默认的华为云 PyPI 镜像（失败会自动重试清华镜像）
 #
 # 脚本幂等：重复执行会重建 venv 并重启服务，不会覆盖已有口令。
 set -euo pipefail
@@ -69,9 +69,21 @@ chown -R "$SERVICE_USER":"$SERVICE_USER" "$INSTALL_DIR"
 # ---------- 4. Python 环境 ----------
 log "创建 venv 并安装依赖（首次约 1-3 分钟）"
 sudo -u "$SERVICE_USER" python3 -m venv "$INSTALL_DIR/.venv"
-sudo -u "$SERVICE_USER" "$INSTALL_DIR/.venv/bin/pip" install -q -U pip
-sudo -u "$SERVICE_USER" env ${PIP_INDEX_URL:+"PIP_INDEX_URL=$PIP_INDEX_URL"} \
-  "$INSTALL_DIR/.venv/bin/pip" install -q "$INSTALL_DIR"
+
+# 国内网络直连 PyPI 经常 Read timed out，默认走国内镜像；可用 PIP_INDEX_URL 覆盖。
+MIRROR="${PIP_INDEX_URL:-https://mirrors.huaweicloud.com/repository/pypi/simple}"
+python_pip() {
+  sudo -u "$SERVICE_USER" "$INSTALL_DIR/.venv/bin/pip" install -q \
+    --disable-pip-version-check --timeout 60 --retries 3 \
+    --index-url "$1" "${@:2}"
+}
+log "pip 源：$MIRROR"
+python_pip "$MIRROR" -U pip || log "pip 自升级失败，继续（不影响后续安装）"
+if ! python_pip "$MIRROR" "$INSTALL_DIR"; then
+  log "镜像 $MIRROR 安装失败，改用清华镜像重试"
+  python_pip "https://pypi.tuna.tsinghua.edu.cn/simple" "$INSTALL_DIR" \
+    || die "pip 安装失败：检查网络，或用 PIP_INDEX_URL 指定其他镜像后重跑"
+fi
 sudo -u "$SERVICE_USER" "$INSTALL_DIR/.venv/bin/python" -m audio_watermark doctor \
   || die "依赖装上了但 doctor 失败，检查上面输出"
 
