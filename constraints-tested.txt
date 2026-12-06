@@ -1,0 +1,12 @@
+# Optional constraints reproducing the versions observed in this session.
+# Not a complete transitive lock. Use Python 3.11 or 3.12, Windows x64.
+numpy==1.26.4
+scipy==1.13.1
+PyWavelets==1.5.0
+soundfile==0.13.1
+matplotlib==3.8.4
+threadpoolctl==3.6.0
+fastapi==0.141.1
+uvicorn==0.52.4
+python-multipart==0.0.20
+pytest==7.4.4

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>N036 音频实验室</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<header><div class="wrap"><span class="eyebrow">CONTENT PROTECTION · RESEARCH BUILD</span><h1>N036 音频实验室</h1><p>嵌入水印、定位篡改、生成恢复估计。CPU 本地运行，无需模型或 GPU。</p></div></header>
+<main class="wrap">
+<div class="notice"><strong>复现边界</strong> 本实现补填了 QIM、索引、压缩长度和求解器等未知细节，不等于作者代码。恢复可能不改善音质；合成示例仅用于功能测试。</div>
+<section class="workspace">
+<div class="controls">
+<h2>1 · 准备音频</h2><label for="preset">实现配置</label><select id="preset"><option value="paper_faithful">默认 · 贴近论文（LASSO）</option><option value="best_recovery">最强恢复（10 bit + LASSO）</option><option value="best_balanced">平衡型 · 大M + QR（推荐）</option></select>
+<label for="audioFile">WAV / FLAC，最长 30 秒</label><input id="audioFile" type="file" accept=".wav,.flac"><div class="row"><button id="embed">嵌入上传音频</button><button id="sample" class="secondary">使用合成示例</button></div>
+<details><summary>已有水印音频？导入接收端文件</summary><p>只需音频与配套 metadata.json，不需要原始音频。配套文件含实验设置，请勿当作加密密钥管理方案。</p><label for="received">接收的 WAV</label><input id="received" type="file" accept=".wav"><label for="metadata">metadata.json</label><input id="metadata" type="file" accept=".json"><button id="import" class="secondary">导入文件</button></details>
+<h2>2 · 模拟篡改</h2><label for="attack">操作</label><select id="attack"><option value="silence">指定区间置零（长度不变）</option><option value="replace">指定区间噪声替换</option><option value="random_frames">随机帧置零</option><option value="distributed">每逻辑组修改 1 帧</option><option value="delete">删除区间（测试失同步）</option><option value="insert">插入区间（测试失同步）</option><option value="gain">幅度 × 0.8</option><option value="noise">添加 30 dB 噪声</option><option value="mp3">MP3 64 kbps（需 FFmpeg）</option></select>
+<div class="row"><div><label for="start">起点 / 秒</label><input id="start" type="number" min="0" step="0.01" value="0.3"></div><div><label for="end">终点 / 秒</label><input id="end" type="number" min="0" step="0.01" value="0.6"></div></div><label for="ratio">随机帧损坏比例（0–1）</label><input id="ratio" type="number" min="0" max="1" step="0.1" value="0.2"><button id="apply" disabled>对当前音频执行操作</button>
+<h2>3 · 检测与恢复</h2><label class="check"><input id="force" type="checkbox"> 恢复所有被标记帧（绕过组阈值，属于策略对照）</label><div class="row"><button id="detect" disabled>检测定位</button><button id="recover" disabled>恢复估计</button></div><p class="muted">保留帧级证据；恢复触发阈值按预设而定（贴近论文为 3 帧，best_* 为 0 帧）。小尾填充的 AAC/M4A 会自动裁剪，真正删除/插入后仍不支持盲重同步。</p>
+</div>
+<div class="results">
+<div class="status" id="status" role="status" aria-live="polite">先上传一段录音，或点击“使用合成示例”。</div>
+<h2>处理结果</h2><p class="muted">播放与下载文件会保留在下方；检测和恢复不改变当前攻击源，便于对照。</p><div id="audioResults" class="audio-list"></div><div id="numbers" class="numbers"></div>
+<div class="row"><h3>帧级定位</h3><label class="check"><input id="flaggedOnly" type="checkbox" checked> 只看被标记帧</label></div>
+<div class="table-wrap"><table><thead><tr><th>帧号</th><th>区间 / s</th><th>证据</th><th>误码数</th></tr></thead><tbody id="frames"><tr><td colspan="4">运行检测后显示。没有真值的上传文件不计算检出率/误报率。</td></tr></tbody></table></div>
+<div id="plots"></div><details><summary>运行日志与说明（JSON）</summary><pre id="report">尚未运行</pre></details>
+</div></section>
+<footer>实验复现配置 ≠ 作者实现。正式实验请使用命令行与数据 manifest；详见 docs/TEAMMATE_QUICKSTART.md。</footer>
+</main><script src="/static/app.js"></script></body></html>

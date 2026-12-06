@@ -1,0 +1,14 @@
+services:
+  lab:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      N036_USER: "${N036_USER:-n036}"
+      N036_PASSWORD: "${N036_PASSWORD:?Set N036_PASSWORD in .env before starting}"
+    volumes:
+      - results:/app/outputs
+    restart: unless-stopped
+    mem_limit: 2g
+volumes:
+  results:

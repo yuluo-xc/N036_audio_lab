@@ -1,0 +1,27 @@
+{
+  "purpose": "evaluation",
+  "seed": 31,
+  "blas_threads": 1,
+  "subtype": "PCM_16",
+  "speech_metrics": true,
+  "variants": [
+    {
+      "name": "best_balanced",
+      "preset": "best_balanced"
+    }
+  ],
+  "attacks": [
+    {
+      "kind": "none"
+    },
+    {
+      "kind": "random_frames",
+      "ratio": 0.2
+    },
+    {
+      "kind": "mp3",
+      "bitrate": 64
+    }
+  ],
+  "plots": false
+}

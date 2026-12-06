@@ -1,0 +1,1 @@
+{"purpose":"evaluation","seed":31,"blas_threads":1,"variants":[{"name":"threshold3","preset":"paper_faithful"},{"name":"force_all","preset":"paper_faithful","force":true}],"attacks":[{"kind":"none"},{"kind":"distributed","frames_per_group":1},{"kind":"distributed","frames_per_group":2},{"kind":"distributed","frames_per_group":3},{"kind":"distributed","frames_per_group":4}]}

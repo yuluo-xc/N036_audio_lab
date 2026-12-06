@@ -1,0 +1,2 @@
+# Install from this directory. Optional PESQ must not block the base program.
+-e .[test]

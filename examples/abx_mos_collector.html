@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>N036 主观听测采集表（ABX + MOS）</title>
+<style>
+  body { font-family: system-ui, "Microsoft YaHei", sans-serif; max-width: 860px; margin: 32px auto; padding: 0 20px; line-height: 1.6; }
+  h1 { font-size: 22px; }
+  .card { border: 1px solid #d8d8d8; border-radius: 8px; padding: 16px; margin: 16px 0; }
+  button, select { font: inherit; padding: 6px 12px; margin: 4px; }
+  button.primary { background: #1a73e8; color: #fff; border: 0; border-radius: 4px; }
+  audio { width: 100%; margin: 8px 0; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .muted { color: #666; font-size: 14px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border-bottom: 1px solid #eee; padding: 6px; text-align: left; }
+</style>
+</head>
+<body>
+<h1>N036 主观听测采集表（ABX + MOS）</h1>
+<p class="muted">纯本地页面，不上传音频。选择包含 <code>embed/original.wav</code> 与 <code>embed/watermarked.wav</code> 的文件夹（通常是 experiment 输出里的 case 目录）。</p>
+
+<div class="card">
+  <input type="file" id="folder" webkitdirectory directory multiple>
+  <div id="status">未选择文件夹</div>
+  <button class="primary" id="start" disabled>开始听测</button>
+</div>
+
+<div class="card" id="trial" hidden>
+  <h2 id="title"></h2>
+  <div class="row">
+    <button data-play="A">播放 A</button>
+    <button data-play="B">播放 B</button>
+    <button data-play="X">播放 X</button>
+  </div>
+  <div id="players"></div>
+  <p>哪一段与 X 相同？</p>
+  <div class="row">
+    <button class="answer" data-answer="A">A</button>
+    <button class="answer" data-answer="B">B</button>
+  </div>
+  <p>水印音质 MOS（只听 A/B 中音质较差的判断不适用；请另开一轮只看水印音质）：</p>
+  <div class="row">
+    <button class="mos" data-mos="5">5 优秀</button>
+    <button class="mos" data-mos="4">4 良好</button>
+    <button class="mos" data-mos="3">3 一般</button>
+    <button class="mos" data-mos="2">2 较差</button>
+    <button class="mos" data-mos="1">1 差</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>已记录 <span id="count">0</span> 条</h2>
+  <table id="log"><thead><tr><th>#</th><th>样本</th><th>ABX 选择</th><th>是否正确</th><th>MOS</th></tr></thead><tbody></tbody></table>
+  <button id="export" disabled>导出 CSV</button>
+  <button id="reset">清空</button>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let pairs = [], index = 0, current = null, rows = [];
+
+$('#folder').addEventListener('change', (e) => {
+  const files = [...e.target.files];
+  const byDir = new Map();
+  for (const f of files) {
+    if (!/\.wav$/i.test(f.name)) continue;
+    const path = f.webkitRelativePath || f.name;
+    const dir = path.replace(/\\/g, '/').replace(/\/[^/]*$/, '');
+    if (!byDir.has(dir)) byDir.set(dir, {});
+    const key = /original\.wav$/i.test(f.name) ? 'original'
+      : /watermarked\.wav$/i.test(f.name) ? 'watermarked' : null;
+    if (key) byDir.get(dir)[key] = f;
+  }
+  pairs = [...byDir.entries()]
+    .filter(([, v]) => v.original && v.watermarked)
+    .map(([dir, v]) => ({ id: dir, original: v.original, watermarked: v.watermarked }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  $('#status').textContent = `找到 ${pairs.length} 组 original/watermarked 配对`;
+  $('#start').disabled = pairs.length === 0;
+});
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function showTrial() {
+  if (index >= pairs.length) { $('#trial').hidden = true; $('#title').textContent = '听测完成'; return; }
+  const pair = pairs[index];
+  const hiddenIsOriginal = Math.random() < 0.5;
+  const hiddenFile = hiddenIsOriginal ? pair.original : pair.watermarked;
+  const otherFile = hiddenIsOriginal ? pair.watermarked : pair.original;
+  const xIsHidden = Math.random() < 0.5;
+  const display = shuffle([
+    { label: 'A', file: xIsHidden ? otherFile : hiddenFile },
+    { label: 'B', file: xIsHidden ? hiddenFile : otherFile }
+  ]);
+  current = { pair, hidden: hiddenIsOriginal ? 'original' : 'watermarked', answer: null, mos: null, display };
+  $('#title').textContent = `第 ${index + 1}/${pairs.length} 组：${pair.id}`;
+  const ordered = [display[0], { label: 'X', file: xIsHidden ? hiddenFile : otherFile }, display[1]];
+  $('#players').innerHTML = ordered.map(d =>
+    `<div>${d.label}　<audio controls src="${URL.createObjectURL(d.file)}"></audio></div>`
+  ).join('');
+  current.tracks = [...$('#players').querySelectorAll('audio')];
+  $('#trial').hidden = false;
+}
+$('#start').addEventListener('click', () => { index = 0; showTrial(); });
+
+document.addEventListener('click', (e) => {
+  const play = e.target.dataset.play;
+  if (play && current) {
+    const order = ['A', 'X', 'B'];
+    const idx = play === 'A' ? 0 : play === 'B' ? 2 : 1;
+    current.tracks[idx]?.play();
+  }
+  const answer = e.target.dataset.answer;
+  if (answer && current) { current.answer = answer; record(); }
+  const mos = e.target.dataset.mos;
+  if (mos && current) { current.mos = Number(mos); record(); }
+});
+
+function record() {
+  if (!current || current.answer === null || current.mos === null) return;
+  const labelOfHidden = current.display.find(d => (d.file === current.pair.original) === (current.hidden === 'original')).label;
+  const row = {
+    id: current.pair.id,
+    hidden: current.hidden,
+    answer: current.answer,
+    correct: current.answer === labelOfHidden,
+    mos: current.mos
+  };
+  rows.push(row);
+  current = null; index++;
+  updateLog(); showTrial();
+}
+function updateLog() {
+  $('#count').textContent = rows.length;
+  const body = $('#log tbody');
+  body.innerHTML = rows.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.id)}</td><td>${r.answer}</td><td>${r.correct ? '是' : '否'}</td><td>${r.mos}</td></tr>`).join('');
+  $('#export').disabled = rows.length === 0;
+}
+function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+$('#export').addEventListener('click', () => {
+  const head = 'index,item,hidden,answer,correct,mos\n';
+  const csv = head + rows.map((r, i) => [i + 1, r.id, r.hidden, r.answer, r.correct, r.mos].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'n036_abx_mos.csv'; a.click();
+});
+$('#reset').addEventListener('click', () => { rows = []; index = 0; current = null; updateLog(); $('#trial').hidden = true; });
+</script>
+</body>
+</html>

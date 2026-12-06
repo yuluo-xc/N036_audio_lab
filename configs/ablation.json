@@ -1,0 +1,75 @@
+{
+  "purpose": "tuning",
+  "seed": 31,
+  "blas_threads": 1,
+  "subtype": "PCM_16",
+  "speech_metrics": false,
+  "plots": false,
+  "variants": [
+    {
+      "name": "baseline",
+      "preset": "paper_faithful"
+    },
+    {
+      "name": "best_recovery",
+      "preset": "best_recovery"
+    },
+    {
+      "name": "best_balanced",
+      "preset": "best_balanced"
+    },
+    {
+      "name": "contiguous",
+      "preset": "paper_faithful",
+      "overrides": {
+        "grouping": "contiguous"
+      }
+    },
+    {
+      "name": "all_flagged",
+      "preset": "paper_faithful",
+      "force": true
+    },
+    {
+      "name": "k_M_q",
+      "preset": "paper_faithful",
+      "grid": {
+        "refs_per_group": [
+          100,
+          200
+        ],
+        "dct_keep_ratio": [
+          0.05,
+          0.1
+        ],
+        "q": [
+          1.5,
+          2.5
+        ]
+      }
+    },
+    {
+      "name": "alpha",
+      "preset": "paper_faithful",
+      "grid": {
+        "alpha": [
+          0.005,
+          0.02
+        ]
+      }
+    }
+  ],
+  "attacks": [
+    {
+      "kind": "none"
+    },
+    {
+      "kind": "random_frames",
+      "ratio": 0.2
+    },
+    {
+      "kind": "random_frames",
+      "ratio": 0.5
+    }
+  ]
+}

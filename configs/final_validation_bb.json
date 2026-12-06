@@ -1,0 +1,43 @@
+{
+  "purpose": "evaluation",
+  "seed": 31,
+  "blas_threads": 1,
+  "subtype": "PCM_16",
+  "speech_metrics": false,
+  "variants": [
+    {
+      "name": "best_balanced",
+      "preset": "best_balanced"
+    }
+  ],
+  "attacks": [
+    {
+      "kind": "none"
+    },
+    {
+      "kind": "random_frames",
+      "ratio": 0.2
+    },
+    {
+      "kind": "random_frames",
+      "ratio": 0.4
+    },
+    {
+      "kind": "resample",
+      "target_sr": 8000
+    },
+    {
+      "kind": "resample",
+      "target_sr": 16000
+    },
+    {
+      "kind": "resample",
+      "target_sr": 22050
+    },
+    {
+      "kind": "mp3",
+      "bitrate": 64
+    }
+  ],
+  "plots": false
+}

@@ -1,0 +1,1 @@
+{"purpose":"evaluation","seed":31,"blas_threads":1,"subtype":"PCM_16","speech_metrics":false,"variants":[{"name":"stable","preset":"paper_faithful"}],"attacks":[{"kind":"none"},{"kind":"random_frames","ratio":0.2},{"kind":"silence","ratio":0.2},{"kind":"replace","ratio":0.2}]}

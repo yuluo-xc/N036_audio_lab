@@ -1,0 +1,1 @@
+{"sr":44100,"frame_len_override":884,"grouping":"permuted","index_mode":"keyed","recovery_solver":"lasso","ridge_lambda":0.01,"refs_per_group":160,"dct_keep_ratio":0.05,"bits_per_ref":10,"r_max":512,"q":3.5,"tamper_threshold":0,"group_id_bits":16,"schema_version":2}
