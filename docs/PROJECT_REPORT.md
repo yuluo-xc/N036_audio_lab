@@ -635,22 +635,22 @@ LL 载荷 = 同步码 7 + 组号 16 + L；L = W⊕R 与 W 等长。位宽 8→W/
 
 ### D.4 发布包独立交接验证（2026-12-06 实测）
 
-命令：`python scripts\verify_release.py --zip outputs\N036_audio_lab_20261206_final.zip --out outputs\_verify_release_full_20261206`
+命令：`python scripts\verify_release.py --zip outputs\N036_audio_lab_20261206_cloud6.zip --out outputs\_verify_release_cloud6_20261206`
 
 | 步骤 | 实测结果 |
 |---|---|
-| 解压到独立目录 | `outputs/_verify_release_full_20261206/unpacked/N036_audio_lab`（路径含空格；此前还验证过含中文的目录名） |
+| 解压到独立目录 | `outputs/_verify_release_cloud6_20261206/unpacked/N036_audio_lab`（路径含空格；此前还验证过含中文的目录名） |
 | zip 安全校验 | 通过：无绝对路径、无 `..` 条目、无反斜杠条目、无符号链接；条目数 ≤1000、解压体积 ≤50 MB |
-| 清单哈希校验 | **78 个内容文件逐条 SHA256 与 `MANIFEST_SHA256.json` 完全一致**（zip 共 79 条 = 78 + 清单自身） |
+| 清单哈希校验 | **79 个内容文件逐条 SHA256 与 `MANIFEST_SHA256.json` 完全一致**（zip 共 80 条 = 79 + 清单自身；比上一版多 `deploy/install.sh`） |
 | 包内容断言 | 不含 `.venv`、不含任何 `.pdf` |
 | 依赖安装 | 新建独立 venv，**从 PyPI 全量安装（未用 `--shared-deps`）**，装到比开发环境更新的大版本仍通过 |
 | 导入来源断言 | `import audio_watermark` 解析到**解压目录**的 `__init__.py`，未借用工作区源码 |
-| 自动测试 | `pytest tests -q` → **41 passed, 1 warning in 23.16 s** |
+| 自动测试 | `pytest tests -q` → **41 passed, 1 warning in 56.82 s**（同包重复验证时耗时随机器负载在 23–57 s 波动，用例数不变） |
 | CLI demo | `python -m audio_watermark demo --out outputs/zip_demo` 成功，指标与本附录 D.2 一致（嵌入 42.01 dB、帧 recall 1.0、FPR 0、区域增益 +0.50 dB） |
 
 该 venv 中 pip 实际解析到的版本：Python 3.12.7、numpy 2.5.5、scipy 1.18.1、PyWavelets 1.10.0、soundfile 0.13.1、matplotlib 3.11.2、fastapi 0.165.2、uvicorn 0.55.0、pydantic 2.14.4、python-multipart 0.0.34、threadpoolctl 3.8.0、httpx 0.29.0、pytest 8.4.2——**全部通过**，说明代码没有绑死在开发时的旧版本上。
 
-机器可读结果：`outputs/_verify_release_full_20261206/verification.json`（`files_hashed: 78`、`shared_dependencies: false`）；原始输出在同目录 `command_0.log`（pip）、`command_1.log`（导入断言）、`command_2.log`（pytest）、`command_3.log`（demo）。
+机器可读结果：`outputs/_verify_release_cloud6_20261206/verification.json`（`files_hashed: 79`、`shared_dependencies: false`）；原始输出在同目录 `command_0.log`（pip）、`command_1.log`（导入断言）、`command_2.log`（pytest）、`command_3.log`（demo）。
 
 **诚实边界**：这是"本机新建 venv、从 PyPI 全量装依赖"的验证，不等于干净机器/离线/其它操作系统的依赖证明；工作区 `.venv` 的 41 passed 与 12.14 s 见 D.1。报告与清单都在包内，后续任何修改都会改变 zip 哈希，故**以 zip 同级 `.sha256` 文件为最终校验依据**。
 
