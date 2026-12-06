@@ -130,14 +130,15 @@ sleep 3
 systemctl is-active --quiet n036.service || { journalctl -u n036 -n 40 --no-pager; die "服务启动失败"; }
 
 # ---------- 7. 自检 ----------
-log "健康检查 http://127.0.0.1:$PORT/api/health（最多等 60 秒，首次启动要加载 numpy/scipy）"
+log "健康检查 http://127.0.0.1:$PORT/api/health（最多等 60 秒；启用认证时 401 也表示服务正常）"
 OK=0
+CODE=""
 for _ in $(seq 1 30); do
-  if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
-    curl -sS "http://127.0.0.1:$PORT/api/health"; echo
-    OK=1
-    break
-  fi
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:$PORT/api/health" 2>/dev/null || true)
+  case "$CODE" in
+    200) OK=1; break ;;
+    401) OK=1; break ;;   # 已启用 Basic 认证：未带口令访问就是 401，服务其实是好的
+  esac
   sleep 2
 done
 if [ "$OK" -ne 1 ]; then
@@ -149,6 +150,18 @@ if [ "$OK" -ne 1 ]; then
   echo "配置文件: $ENV_FILE"; sed -e 's/^N036_PASSWORD=.*/N036_PASSWORD=***/' "$ENV_FILE" 2>/dev/null || true
   echo "端口情况:"; ss -ltnp 2>/dev/null | grep ":$PORT" || echo "  没有进程监听 $PORT"
   die "健康检查 60 秒内没通过，看上面日志的报错行"
+fi
+if [ "$CODE" = "401" ]; then
+  # 带口令再验一次，确认认证链路也是通的
+  HUSER=$(grep '^N036_USER=' "$ENV_FILE" | cut -d= -f2)
+  HPASS=$(grep '^N036_PASSWORD=' "$ENV_FILE" | cut -d= -f2)
+  if curl -fsS --max-time 5 -u "$HUSER:$HPASS" "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
+    log "服务已就绪：401 = 已开启 Basic 认证（正常），带口令访问成功"
+  else
+    log "警告：不带凭据返回 401，但带口令访问也失败，请检查 $ENV_FILE 里的 N036_USER/N036_PASSWORD"
+  fi
+else
+  log "服务已就绪：$(curl -sS --max-time 5 "http://127.0.0.1:$PORT/api/health" 2>/dev/null)"
 fi
 
 IP=$(curl -fsS --max-time 3 https://ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
