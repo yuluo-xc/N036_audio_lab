@@ -26,7 +26,7 @@
   "audio_watermark/quantize.py": "ceebdc9a0ef98e334f2617801efa0adb7baafd3192c74aa29c4b78baa796566d",
   "audio_watermark/recover.py": "a9d04bf016a51f47c891ed266dbf9e0c706bee327974a1eb96a7b4e3920cd973",
   "audio_watermark/static/app.js": "62e3abb9fc2254a5d575906beeaf8c2fda487db98db350ad265a520982ab6181",
-  "audio_watermark/static/index.html": "55568f72bc8ee1b78d18d47124ad8fe792e31d5d982127e04ff73e3bbcf987d9",
+  "audio_watermark/static/index.html": "2934dd9b1ce4930a559de52eee80c95502d11e10f567c45181385dd54483b1d3",
   "audio_watermark/static/style.css": "da0c3d9446d2b61d20b623ab09f4c2485c1d53ef44bcc1bbde3897373664e9ab",
   "audio_watermark/transform.py": "133ce07a1e307c9aedff593163520de632765ce3ace7ae0fa401922f21ca2bcf",
   "audio_watermark/watermark.py": "66eeb5d221e123c3728c6badb38d53809171e6c9b92cad96b26d6005cfd2f499",
