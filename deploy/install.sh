@@ -11,6 +11,8 @@
 #
 # 脚本幂等：重复执行会重建 venv 并重启服务，不会覆盖已有口令。
 set -euo pipefail
+# 云主机网页终端的 locale 常不是 UTF-8，中文日志会变成乱码方块
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
 
 INSTALL_DIR="${INSTALL_DIR:-/opt/n036_audio_lab}"
 PORT="${PORT:-8000}"
@@ -128,15 +130,26 @@ sleep 3
 systemctl is-active --quiet n036.service || { journalctl -u n036 -n 40 --no-pager; die "服务启动失败"; }
 
 # ---------- 7. 自检 ----------
-log "健康检查 http://127.0.0.1:$PORT/api/health"
-for i in $(seq 1 10); do
+log "健康检查 http://127.0.0.1:$PORT/api/health（最多等 60 秒，首次启动要加载 numpy/scipy）"
+OK=0
+for _ in $(seq 1 30); do
   if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
     curl -sS "http://127.0.0.1:$PORT/api/health"; echo
+    OK=1
     break
   fi
   sleep 2
-  [ "$i" -eq 10 ] && die "10 次健康检查都失败，查看 journalctl -u n036 -n 50"
 done
+if [ "$OK" -ne 1 ]; then
+  echo "----- systemctl status n036 -----"
+  systemctl status n036 --no-pager -l | head -20 || true
+  echo "----- journalctl -u n036 -----"
+  journalctl -u n036 -n 60 --no-pager || true
+  echo "----- 服务配置 -----"
+  echo "配置文件: $ENV_FILE"; sed -e 's/^N036_PASSWORD=.*/N036_PASSWORD=***/' "$ENV_FILE" 2>/dev/null || true
+  echo "端口情况:"; ss -ltnp 2>/dev/null | grep ":$PORT" || echo "  没有进程监听 $PORT"
+  die "健康检查 60 秒内没通过，看上面日志的报错行"
+fi
 
 IP=$(curl -fsS --max-time 3 https://ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
 log "完成。"
