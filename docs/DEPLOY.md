@@ -1,109 +1,119 @@
 # 部署说明（本地 / Docker / 华为云 ECS）
 
-三个层次，按需要走到哪一步。**配置文件不等于部署成功**：仓库里有 Docker 与反向代理配置；华为云 ECS 已实际部署并验证（见 §3.0），Docker 构建与 HTTPS 仍未实测。
+本文档提供本项目的三种运行与部署方式。其中**本地部署**与**华为云 ECS 部署**已完成实际验证；**Docker 与 Nginx 反向代理**已在仓库中提供配置模板，尚未进行完整构建与公网 TLS 实测。
 
 ---
 
-## 1. 本地（推荐先做，最快验证）
+## 1. 本地运行（推荐优先验证）
+
+在项目根目录执行：
 
 ```powershell
 03_web.cmd
-# 等价命令
+```
+
+或使用等效命令行：
+
+```powershell
 .\.venv\Scripts\python.exe -m audio_watermark serve --port 8000
 ```
 
-- 默认仅监听 `127.0.0.1:8000`，不需要公网、不依赖任何 CDN，安装完成后可断网使用。
-- 每次操作写到 `outputs/web/<随机任务ID>/`；关闭服务后可自行备份或清理这个专用目录，**不要**清理 `data/` 原始数据。
-- 端口被占用时换端口：`serve --port 8001`。
-- 网页限制：上传 16 MiB、原音频最长 30 秒、同时只处理一个任务（超出返回 429）。
+**服务特性与限制**：
+- 默认仅监听 `127.0.0.1:8000`，完全离线运行，不依赖外部 CDN 或网络接口。
+- 每次 Web 操作的中间文件保存在 `outputs/web/<32位随机任务ID>/`，可随时手动清理（切勿误删 `data/` 目录）。
+- 若 8000 端口被占用，可通过 `--port 8001` 或设置环境变量 `N036_PORT=8001` 更换端口。
+- 资源限制：单次上传上限 **16 MiB**，音频时长上限 **30 秒**，服务端采用单任务锁机制（并发请求将返回 HTTP 429 提示排队）。
 
-浏览器实测记录（Playwright）：sample → attack → detect → recover 全流程、4 个音频控件、2 张实际生成图、页面 JS 错误 0、1280px 桌面与 390px 手机宽度无横向溢出。复查脚本 `scripts/verify_browser.py`（需要 Playwright，非运行必需依赖）。
+**界面实测记录**：经 `scripts/verify_browser.py`（Playwright 无头浏览器）验证，`sample → attack → detect → recover` 完整流程正常，页面可正确渲染 4 个音频播放控件及波形/频谱图，JS 运行零报错，在 1280px 桌面端与 390px 移动端视口下均无横向溢出。
 
 ---
 
-## 2. Docker
+## 2. Docker 容器化（配置已备）
 
-先在项目根目录创建 `.env`（**不要提交、不要外传**）：
+1. 在项目根目录创建 `.env` 文件（请勿提交至版本库）：
 
 ```text
 N036_USER=n036
-N036_PASSWORD=请自行设置长随机口令
+N036_PASSWORD=请自行设置高强度随机口令
 ```
+
+2. 使用 Docker Compose 构建并启动服务：
 
 ```powershell
 docker compose up --build -d
 docker compose logs -f
 ```
 
-- 浏览器打开 `http://127.0.0.1:8000`，用上面的用户名/口令登录。
-- Compose 只把容器端口映射到宿主**回环地址**，输出保存在 named volume。
-- Docker 不是 Windows 本地运行的必要依赖；本机未做过完整镜像构建验证，报告里按"配置已备、未验证"记录。
+**说明**：
+- `compose.yaml` 默认将容器 `8000` 端口映射至宿主机回环地址 `127.0.0.1:8000`，输出持久化至 named volume（`results:/app/outputs`），内存上限设为 2 GiB。
+- 启动后在本地浏览器访问 `http://127.0.0.1:8000`，使用 `.env` 中设置的凭据进行 Basic 认证登录。
+- 当前状态：已完成 `Dockerfile` 与 `compose.yaml` 编写，Windows 本机未执行完整镜像构建验证。
 
 ---
 
-## 3. 华为云 ECS（云端部署）
+## 3. 华为云 ECS 云端部署
 
-### 3.0 已验证的实例（2026-12-06）
+### 3.1 已验证的云端演示实例
 
-本项目实例已部署并通过浏览器全流程验证，实测记录见报告附录 D.6：
+本项目已完成华为云 ECS 部署并通过远程浏览器全流程实测（详细验证日志见 [PROJECT_REPORT.md](PROJECT_REPORT.md) 附录 C）：
 
-- 华北-北京四 / 可用区 1，`s6.medium.2`（1 vCPU / 2 GiB、100% CPU 基准），Ubuntu 24.04 server 64bit，系统盘 40 GiB，按需带宽 5 Mbit/s
-- 弹性公网 IP `124.70.92.208`；安全组 `Sys-WebServer` 放行 `TCP:8000`（源 `0.0.0.0/0`）
-- `systemctl status n036` → `active (running)` / `enabled`；`/api/health` 不带凭据返回 401（认证已开），带口令返回 200
-- 运维命令：`grep -E '^N036_(USER|PASSWORD)=' /etc/n036/n036.env` 查看凭据；改口令后 `systemctl restart n036`；演示完 `systemctl stop n036`
+- **服务器规格**：华北-北京四 / 可用区 1，`s6.medium.2`（1 vCPU / 2 GiB 内存，通用计算型），Ubuntu 24.04 server 64bit，40 GiB 系统盘，5 Mbit/s 按需带宽
+- **网络与端口**：弹性公网 IP `124.70.92.208`，安全组入方向放行 `TCP:8000`
+- **服务状态**：通过 `systemd` 托管为 `n036.service`（`active (running)` / 开机自启），常驻内存约 82.8 MB；开启 Basic 认证，`/api/health` 未携带凭据返回 `401`，携带凭据返回 `200`
+- **常用运维命令**：
+  - 查看凭据：`grep -E '^N036_(USER|PASSWORD)=' /etc/n036/n036.env`
+  - 查看日志：`journalctl -u n036 -f`
+  - 重启 / 停止：`systemctl restart n036` / `systemctl stop n036`
 
-复现同样环境时有两条已知坑（均已修入脚本）：① 直连 PyPI 会 `Read timed out`，用 §3.1 的镜像配置；② 健康检查对"认证开启后的 401"应视为服务正常。
+### 3.2 一键部署步骤（推荐）
 
-### 3.1 快速路径（推荐）：一条命令装成 systemd 服务
-
-1. 控制台创建 ECS：地域就近；镜像 **Ubuntu 24.04 LTS**（22.04 自带 Python 3.10，低于工程要求的 3.11）；规格选**通用计算型 `s6.medium.2`（1 vCPU / 2 GiB）**——注意 `s6.small.1` 是 1 GiB，`t6.*` 是突发性能实例（CPU 有基准限制），都不合适；**无需 GPU**；分配弹性公网 IP，带宽 1–5 Mbit/s 足够。
-2. 安全组入方向：`22`（来源尽量限自己 IP）+ `8000`（演示期间可 `0.0.0.0/0`）。
-3. 控制台"远程登录"或本机 `ssh root@<公网IP>` 登录，然后：
+1. **创建云主机**：
+   - **镜像**：选择 **Ubuntu 24.04 LTS**（自带 Python 3.12，满足项目 `>= 3.11` 的要求；Ubuntu 22.04 默认 Python 3.10 需额外升级）。
+   - **规格**：推荐通用计算型 **`s6.medium.2`（1 vCPU / 2 GiB）** 及以上，无需 GPU；避免使用 1 GiB 内存或 CPU 积分受限的突发性能实例（`t6.*`）。
+   - **安全组**：入方向放行 `TCP:22`（建议限制为个人 IP）与演示端口 `TCP:8000`。
+2. **拉取代码并执行一键脚本**：
 
 ```bash
 apt-get update && apt-get install -y git
 git clone https://github.com/yuluo-xc/N036_audio_lab.git /opt/src
-cd /opt/src && bash deploy/install.sh
+cd /opt/src && sudo bash deploy/install.sh
 ```
 
-`deploy/install.sh` 会依次：装 `python3-venv/ffmpeg` → 复制代码到 `/opt/n036_audio_lab` → 建 venv 装依赖 → 建系统账号 `n036svc` → 生成随机口令写入 `/etc/n036/n036.env`（权限 600）→ 注册并启动 `n036.service`（监听 `0.0.0.0:8000`）→ 健康检查并打印访问地址、用户名与口令。
-改端口/目录：`PORT=8080 INSTALL_DIR=/opt/x bash deploy/install.sh`。脚本默认用华为云 PyPI 镜像装依赖（失败自动重试清华镜像）——国内直连 PyPI 常报 `Read timed out`，这是最常见的一处坑；需要别的源就 `PIP_INDEX_URL=https://pypi.org/simple bash deploy/install.sh`。
-运维：`journalctl -u n036 -f`、`systemctl restart n036`、`systemctl stop n036`（演示完可随时停，按需计费关机不收费）。
+`deploy/install.sh` 将自动完成以下操作：
+- 安装 `python3-venv`、`ffmpeg`、`curl` 等系统依赖（若内存 $< 1800\text{ MB}$ 则自动创建 2 GB swap 防止编译/安装 OOM）；
+- 将项目代码部署至 `/opt/n036_audio_lab`，创建受限系统账号 `n036svc` 与独立虚拟环境；
+- 使用华为云 PyPI 镜像安装依赖（失败时自动回退清华镜像，避免国内直连 PyPI 超时）；
+- 自动生成 24 位随机口令写入 `/etc/n036/n036.env`（权限 `600`）；
+- 注册并启动 `n036.service`（监听 `0.0.0.0:8000`，`CPUQuota=200%`），执行健康检查并打印访问地址与登录凭据。
 
-4. 浏览器打开 `http://<公网IP>:8000`，Basic 认证登录（用户名默认 `n036`）。
+> 如需自定义安装目录、端口或 PyPI 源，可通过环境变量传入：`PORT=8080 INSTALL_DIR=/opt/x PIP_INDEX_URL=https://pypi.org/simple bash deploy/install.sh`。
 
-### 3.2 手工路径（讲原理 / 不想用脚本）
+### 3.3 手工部署与 HTTPS 反向代理建议
 
-1. 自己的 Ubuntu/Debian ECS（无需 GPU）。先小规模实测 CPU/内存再定规格，不要按显卡型号估。
-2. `apt install -y python3-venv git ffmpeg`；`git clone` 后 `python3 -m venv .venv && . .venv/bin/activate && pip install .`。**不要上传**私人录音、`.venv`、论文 PDF。
-3. `export N036_PASSWORD=<长随机串>` 后 `python -m audio_watermark serve --host 0.0.0.0 --port 8000`；绑非回环地址不设口令会启动即报错（`audio_watermark/cli.py` 的保护）。
-4. 也可按第 2 节用 Docker Compose（本机未做过完整镜像构建验证）。
-5. 想加反向代理/HTTPS 用 `deploy/nginx.conf`，把 `YOUR_DOMAIN` 换成自己的域名。**Basic 认证不加密口令**，正式公网前应配 HTTPS；国内域名需备案，课程演示可只在报告里如实声明"端口直连、未配 HTTPS"。
-6. 安全组尽量限制来源 IP。
-7. 留证据（缺一不可）：实例页（规格/区域/公网 IP）、安全组规则、服务启动日志、浏览器首页、`/api/health` 返回、一次 detect/recover 结果截图。
+如果不使用一键脚本，可按以下要点手工启动：
+1. 安装 `python3-venv`、`git`、`ffmpeg`，克隆代码后创建虚拟环境并执行 `pip install .`；
+2. 绑定公网地址前**必须**设置环境变量 `export N036_PASSWORD=<高强度随机口令>`，再启动 `python -m audio_watermark serve --host 0.0.0.0 --port 8000`（`cli.py` 强制禁止无口令暴露非回环地址）；
+3. **反向代理与 HTTPS**：由于 HTTP Basic 认证不加密传输凭据，若用于长期公网开放，建议使用仓库中的 `deploy/nginx.conf` 模板配合 HTTPS 证书进行反向代理（将 `YOUR_DOMAIN` 替换为实际域名，并将安全组外网入口收窄至 443 端口）。
 
-### 安全检查表
+### 安全检查清单（对外开放前参考）
 
-- [ ] `.env` 里的口令是长随机串，未进入 git / 未发群里
-- [ ] 只暴露 443（或 8443），8000 不对外
-- [ ] 有 HTTPS（证书有效）
-- [ ] 上传大小/时长限制保持默认（16 MiB / 30 s）
-- [ ] 反向代理加了限流与磁盘配额（应用自身只做单任务锁与路径限制）
-- [ ] 记录了实例规格与实测并发表现
+- [ ] 口令为高强度随机字符串，保存在 `/etc/n036/n036.env` 或 `.env` 中，未提交至 Git 仓库
+- [ ] 公网侧通过 Nginx 配置 HTTPS（443 端口），避免明文传输 Basic 认证头
+- [ ] 上传大小（16 MiB）与时长（30 秒）限制保持启用，并已在反向代理层补充连接/速率限制
+- [ ] 安全组仅放行必要端口，演示结束后及时停止实例或服务以控制费用
 
-> 本工程定位是**受控课程演示**，不是通过安全审计的多租户生产服务。它有 Basic 认证、随机任务目录、单任务 CPU 锁、路径限制，但缺少 IP 级限流、配额、审计日志。
+> **定位声明**：本 Web 服务定位为受控的课程与科研演示平台（已内置 Basic 认证、路径防穿越、单任务锁与随机任务目录隔离），尚未包含多租户隔离、IP 级限流与安全审计日志，不建议直接作为生产级互联网服务使用。
 
 ---
 
-## 4. 常见部署问题
+## 4. 常见部署问题排查
 
-| 现象 | 原因 / 处理 |
+| 现象 | 原因与解决方法 |
 |---|---|
-| 非本机访问被拒 | 故意设计：非 `127.0.0.1/localhost/::1` 绑定必须设 `N036_PASSWORD`，否则启动即报错 |
-| 网页 429 | 单任务锁，等上一次跑完 |
-| `unsupported_alignment` | 上传的音频长度变了；本工程没有盲重同步 |
-| 容器里没声音/没图表 | 容器只跑服务，图表由服务端生成，检查 volume 权限 |
-| 云上很慢 | 单进程 + BLAS 单线程；小规格 CPU 跑 5 s 音频 × 数十 case 会明显变慢，属预期 |
-| `pip` 报 `ReadTimeoutError ... files.pythonhosted.org` | 直连 PyPI 不通。写 `/etc/pip.conf`（`index-url = https://mirrors.huaweicloud.com/repository/pypi/simple`、`trusted-host` 同步、`timeout=120`、`retries=5`）后重跑脚本；新脚本已内置镜像默认值 |
-| 脚本报"健康检查失败"，但 `systemctl status` 显示 `active (running)` | 多半是 Basic 认证开启后 `/api/health` 返回 **401**，不带凭据的 curl 被当成失败。401 即服务正常；新脚本已接受 401 并带口令复验 |
-| 换口令后浏览器仍提示旧口令 | Basic 认证凭据被缓存：关闭全部标签页重开，或换无痕窗口 |
+| 非本机地址启动服务时报错退出 | 程序安全保护机制：绑定非 `127.0.0.1/localhost/::1` 地址时必须先设置 `N036_PASSWORD` |
+| 浏览器提示 HTTP 429 | 服务端单任务锁生效中，等待上一音频任务处理完成即可 |
+| 上传处理返回 `unsupported_alignment` | 接收音频相对嵌入时发生长度改变（超过 2048 采样点自动裁剪上限），系统当前不支持盲重同步 |
+| 云端单次处理耗时较长 | 默认单进程 + BLAS 单线程运行；1 vCPU 小规格主机处理长音频耗时较长属正常现象 |
+| `pip` 报错 `ReadTimeoutError` | 云主机直连官方 PyPI 网络不稳定；请使用华为云/清华 PyPI 镜像（最新版 `install.sh` 已内置自动镜像与回退） |
+| 健康检查曾误报失败但服务实际已运行 | 开启 Basic 认证后 `/api/health` 未带凭据返回 `401` 属正常行为；新版 `install.sh` 已将 `401` 视为就绪并自动携口令复验 |
+| 更换口令后浏览器仍沿用旧凭据 | 浏览器缓存了 Basic 认证信息，请关闭全部标签页重开或使用无痕/隐私窗口访问 |
