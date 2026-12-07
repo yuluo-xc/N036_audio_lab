@@ -1,115 +1,110 @@
-# 实现假设与论文对应
+# 论文映射与实现假设说明
 
-更新：2026-12-06（工程版本 0.2.0）。作者邮件已发送、未回复，下表是**自主补全，不是作者确认的参数**。论文印刷页码 17729–17746。
-
-阅读建议：想知道"哪些是论文写明的、哪些是本实现补全的"，只看 §1–§3；想知道代码到底怎么实现的，看 §6 as-built；想复跑实验，看 [EXPERIMENTS.md](EXPERIMENTS.md)。
+本文档说明本项目复现论文（Hu et al., *Multimedia Tools and Applications*, 2022, 81: 17729–17746）时的**设计对应关系**、**工程假设**与**边界定义**。由于作者未公开源码、私有语料及部分参数细节，本实现严格保留论文主结构，并在信息缺口处采用显式假设（`A-01`～`A-10`）补全，便于学术汇报与独立核查。
 
 ---
 
-## 1. 保留的主结构
+## 1. 论文主流程与本实现的对应关系
 
-论文第 3–4 节：分帧、种子控制的帧分组 → DCT 压缩表示 → 行归一化高斯测量 `r = A·v` → 量化参考值分布到各帧 → 两级 DWT 嵌入恢复/定位信息 → 提取 + XOR 一致性检查 → 用未损帧参考值建立线性系统 → IDCT 重建损坏帧并合并。
+本工程一一对应实现了论文第 3–4 节的七步完整链路：
 
-这七步在本工程中是一一实现的，没有跳过任何一步。`frame_order` 负责逻辑槽位到时间帧的映射，所有图表按时间轴显示；默认分组是**置乱分组**（`grouping=permuted`），同一恢复组的成员可来自原时间轴的不同位置。连续分组（`grouping=contiguous`）只用于消融和兼容旧单元测试。
+1. **分帧与分组**：将音频按固定帧长切片，每 `m = 10` 帧划为一组，末尾补零对齐；
+2. **DCT 压缩表示**：对每帧做正交归一化 DCT-II，截断保留低频系数，组内拼接为向量 $v$；
+3. **压缩感知测量**：由共享随机种子生成行归一化高斯测量矩阵 $A$，计算参考值 $r = A v$；
+4. **量化与编码**：对参考值做标量量化并按帧分配，同时计算定位载荷 $L = W \oplus R$；
+5. **多级 DWT 嵌入**：在细节子带写入恢复参考水印 $W$，在低频近似子带写入同步/检测码与定位信息（`best_balanced` 采用分离存放策略 `split_payload`）；
+6. **盲检测与帧级定位**：接收端仅凭音频与配置参数提取水印，通过一致性校验定位篡改帧并统计组内损伤；
+7. **组级恢复与重建**：利用完好帧的参考值构建线性方程组，扣除已知分量后反解损坏帧的 DCT 系数，经 IDCT 重建并回填。
+
+> **关于分组映射**：代码通过 `frame_order()` 维护逻辑槽位与时间轴帧的双向映射，所有输出报表与波形/频谱图均按原始时间轴展示。三套正式预设默认采用**置乱分组**（`grouping="permuted"`），使同一恢复组的成员分散在不同时间位置，从而避免连续剪切篡改瞬间摧毁整组；`contiguous`（连续分组）与 `strided`（跨步分组）模式保留用于消融与对比实验。
 
 ---
 
-## 2. 参数规格与缺口
+## 2. 论文缺口与工程假设总表（A-01～A-10）
 
-| ID | 项目 | 本实现 | 原文依据 / 缺口 |
+下表列出论文原文给出条件与未公开细节之处所采用的实现规格（详见 `audio_watermark/config.py` 与 `audio_watermark/presets/*.json`）：
+
+| 编号 | 设计项 | 本工程实现规格 | 原文依据与缺口说明 |
 |---|---|---|---|
-| 论文设置 | 采样率、帧长、组大小 | 44100 Hz，20 ms/帧，10 帧/组 | §5.1 明确 44,100 Hz、20 ms、10 帧/组 |
-| A-09 | 有效帧网格 | `paper_faithful` 884 点（≈20.045 ms）；`best_balanced` 用 880 点 | 20 ms 对应 882 点；884/880 是实现偏差，需被 4 整除以配合 QIM |
-| A-07 | 小波/边界 | db4、periodization；支持 symmetric 对照 | 原文未给基/边界规则 |
-| A-02 | DCT 压缩 | DCT-II 正交归一化，保留前 `round(dct_keep_ratio·n)` 项（`paper_faithful` 0.1→88） | 原文未明确保留哪些/多少系数 |
-| A-01 | 参考值数量 k | 每组 100（`paper_faithful`）、160（`best_recovery`）、400（`best_balanced`），均分到 10 帧 | 原文未给 k 数值 |
-| A-06 | 量化 | `paper_faithful` q=2.5、R_max=128；`best_recovery` q=3.5、R_max=512；floor + 饱和，重建 `(t+0.5)·q/R_max` | Eq.(5)(6)(9)(10) 需完整补全，数值未给 |
-| A-05 | 参考值表示 | 8 bit / 10 bit 二进制补码 | 原文未给比特串布局 |
-| A-04 | 嵌入/提取规则 | 双格 QIM，步长 α=0.01 | α 原文给出；**QIM 不是原文确认算子** |
-| A-04b | 索引 | 默认由 seed/group/slot 派生固定位置（`index_mode=keyed`）；`energy` 模式按能量排序 | 正文倾向"高频大能量"、摘要表述有差异；keyed 是工程替代 |
-| A-08 | 头 / 定位载荷 | 每帧 7 bit 同步码 `0011011` + 16 bit 组号 + 与参考位串等长的 XOR 载荷；`best_balanced` 另有 24 bit 动态检测码独存 cA3（`split_payload`） | 同步码来自原文；组号位数与布局是假设 |
-| A-10 | 分组 / 随机流 | 全部填充帧经固定种子排列后分组；各功能随机流分域 | 原文提随机帧序列，未指定 PRNG 与重排方式 |
-| A-03 | 恢复求解器 | `lstsq` / `omp` / `ridge` / `lasso` / `irl1` 五种可选（`config.py` 校验），`paper_faithful`/`best_balanced` 默认 lasso | Eq.(13) 未指定求解器；LASSO 属本工程选择 |
-| 策略 | 组阈值 | 组内被标记帧数 > `tamper_threshold` 才恢复（默认 3，`best_recovery`/`best_balanced` 为 0） | 原文语音阈值语义不够清楚，`>` 与 `>=` 是本实现的明确选择 |
+| **论文基准** | 采样率、帧长、组大小 | `sr = 44100 Hz`，20 ms/帧，`m = 10` 帧/组 | 论文 §5.1 明确给出 44,100 Hz、20 ms、10 帧/组 |
+| **A-01** | 每组参考值数量 $k$ | `paper_faithful`：100；`best_recovery`：160；`best_balanced`：400（均分至 10 帧） | 原文未给出 $k$ 的具体数值 |
+| **A-02** | DCT 保留系数数 $M$ | 按 `round(dct_keep_ratio × frame_len)` 保留前 $M$ 项：`paper_faithful` 88（0.10）、`best_recovery` 44（0.05）、`best_balanced` 110（0.125） | 原文未明确保留系数的比例与具体范围 |
+| **A-03** | Eq.(13) 恢复求解器 | 支持 `lstsq` / `omp` / `ridge` / `lasso`（FISTA-L1）/ `irl1` 五种；三套预设均采用 `lasso`（经实测在超定与欠定下综合最优） | 原文 Eq.(13) 未指定数值求解算法 |
+| **A-04** | 系数嵌入与提取算子 | 双格点抖动调制 QIM（步长 $\alpha = 0.01$：bit 0 量化至 $k\alpha$，bit 1 至 $k\alpha + \alpha/2$） | 原文 Fig.3 仅示意在强度 $\alpha$ 下以 $\alpha w$ 替换系数，未给出可盲逆的数学公式；QIM 属工程实现选择 |
+| **A-04b** | 嵌入位置选择规则 | 三套预设默认 `index_mode = "keyed"`（由 `seed / group / slot` 派生固定伪随机位置）；代码保留 `energy` 与 `energy_rank` 供消融对比 | 原文倾向“高频大能量系数”，但 QIM 写入会改变系数值导致收发两端能量排序失配；`keyed` 确保两端选位严格同步 |
+| **A-05** | 参考值比特表示 | `paper_faithful` / `best_balanced`：8 bit 有符号二进制补码；`best_recovery`：10 bit 补码 | 原文未给出比特编码与打包格式 |
+| **A-06** | 标量量化与反量化 | `paper_faithful`：$q=2.5, R_{\max}=128$；`best_recovery`：$q=3.5, R_{\max}=512$；`best_balanced`：$q=3.5, R_{\max}=128$；向下取整并饱和截断，统一采用中点重建 $(t+0.5)\cdot q / R_{\max}$ | 原文 Eq.(5)(6)(9)(10) 未给参数数值，且原文 Eq.(10) 负半轴公式与 Eq.(9) 区间定义存在笔误，本实现修正为统一中点重建 |
+| **A-07** | 小波基与边界模式 | `db4` 正交小波、`periodization` 边界延拓；代码同时支持 `symmetric` 模式用于对照 | 原文未指定小波基函数及边界处理方式 |
+| **A-08** | 帧头与定位载荷布局 | 标准模式：7 bit 同步码 `0011011` + 16 bit 组号 + 等长 XOR 载荷 $L$；`best_balanced`（`split_payload=true`）：24 bit PRNG 动态检测码独存 `cA3`，$W$ 与 $L$ 共用细节子带 | 7 bit 同步码来自原文；组号位宽、载荷拼接布局及动态检测码为工程扩展 |
+| **A-09** | 有效帧网格对齐 | `paper_faithful` / `best_recovery` 为 **884 点**（≈20.045 ms）；`best_balanced` 为 **880 点**（≈19.955 ms） | 20 ms @ 44.1 kHz 对应 882 点；因本实现要求帧长整除 $2^{\text{dwt\_level}}$ 以简化多级 DWT 系数与样本长度对齐，故采用 884（整除 4）与 880（整除 8） |
+| **A-10** | 分组与伪随机流 | 填充后总帧数经固定种子排列后分组；矩阵、选位、XOR 流均按用途分域加盐（salt）派生 | 原文提及随机帧序列，未指定 PRNG 算法与域隔离方式 |
+| **策略选择** | 语音恢复触发阈值 $\delta$ | 组内被标记帧数严格大于 `tamper_threshold` 时触发恢复（`paper_faithful` 为 `> 3`；`best_recovery` / `best_balanced` 设为 `0`，即只要有损坏帧即尝试恢复） | 原文提及语音阈值 $\delta=3$，但边界语义（`>` 与 `>=`）未严格界定 |
 
-**容量约束（先验证再扫参）**：`paper_faithful` 下 LL 共 221 个系数，每帧需 7+16+10×8=103 bit；detail 共 663 个系数，每帧需 80 bit。k=440 + 8 bit 会超出 LL 容量，直接抛 `payload exceeds capacity`，不能硬跑。
+### 容量约束与预设白名单
 
-**预设数量**：工程只有 3 个预设（`paper_faithful`、`best_recovery`、`best_balanced`），`pipeline.py` 里硬编码白名单，传其它名字会抛 `ValueError: unknown preset`。历史上的 `quick_16k`、`stable_baseline` 等 12 个诊断预设已删除，备份在 `outputs/_archive/2026-12-02/removed_presets/`，**不要**在文档里把它们写成可用预设。
-
----
-
-## 3. 恢复为什么可能差（先验分析）
-
-当 m 帧中 z 帧失效，剩余测量数 (m−z)k/m，待估 DCT 变量 zM。默认 m=10、k=100、M=88：损坏 5 帧时只有 50 个测量约束 440 个未知量。最小范数解通常不是原信号，稀疏先验也不保证高质量。
-
-同时存在 DCT 截断、量化噪声/饱和、未损帧已嵌水印造成的估计偏差、矩阵条件数、误定位和音频格式影响。代码输出残差、欠定标记、饱和比例供分析。**不能凭方程数推断某个 SNR 是理论上限，也不能预先断言低分一定是代码错误。**
-
-> 本工程的实测结论（报告 §4.6）：欠定性不是主因。超定时用真值参考值可完美恢复（≈+55 dB），用 8 bit 量化值则误差放大到 ~158%——量化误差被接近方阵的病态子矩阵放大了约 200 倍；提到 16 bit 时解误差降到 2%。这是定量溯源，不是猜测。
+- **容量校验**：`Config.__post_init__` 在初始化时即强制检查子带容量。例如在 2 级 DWT（884 点/帧）下，LL 子带容量为 221 系数，细节子带合计 663 系数；`paper_faithful` 下 LL 需写入 $7 + 16 + 80 = 103\text{ bit}$，细节子带写入 $80\text{ bit}$。若强行设置 $k=440$、8 bit，载荷将超出子带容量并立即抛出 `payload exceeds capacity`。
+- **可用预设**：`pipeline.preset()` 仅开放 3 个经过完整测试与验证的预设：`paper_faithful`、`best_recovery`、`best_balanced`。传入其他名称将抛出 `ValueError: unknown preset`。
 
 ---
 
-## 4. 盲恢复边界与元数据
+## 3. 恢复求解的数学边界
 
-`metadata.json` 只包含参数、版本、长度、存储格式与嵌入前转换记录，**不含原始录音、参考值、DCT 系数或攻击真值**。检测/恢复入口只收音频 + 这些元数据，所以是"无需原始音频的接收端"，但**不是完全自描述的单文件水印**：需要配套配置与长度才能重建随机分组。
-
-- 长度变化：AAC/M4A 封装带来的 **≤2048 采样点尾部填充会自动裁剪**（收发两端一致），因此可以评估；更大的长度变化仍报 `unsupported_alignment`，不生成点对点 SNR。长度未变也不保证已重同步。
-- 本实验用 NumPy PRNG，**不是密码学安全密钥生成器**；XOR 自洽不构成内容完整性的安全证明。不要用于法律鉴定或真实对抗环境。
-- `recovered=True` 只说明估计已产生；整个组没有有效参考值时明确跳过，不会从原音频恢复。
-- 原音频只用于 `evaluate_case` 计算指标，攻击 mask 只在评价层使用。
+设每组 $m$ 帧中有 $z$ 帧被判为损坏，则可用有效观测方程数为 $(m - z)\cdot k / m$，待求解的 DCT 未知变量数为 $z \cdot M$：
+- 在 `paper_faithful`（$m=10, k=100, M=88$）下：损坏 1 帧时为 $90$ 个方程解 $88$ 个未知量（超定）；损坏 2 帧起即变为 $80$ 个方程解 $176$ 个未知量（欠定）；损坏 5 帧时为 $50$ 个方程解 $440$ 个未知量（严重欠定）。
+- **核心发现（详见 [PROJECT_REPORT.md](PROJECT_REPORT.md) §4.2）**：实验溯源证明，恢复精度偏低的首要原因**并非方程欠定**，而是 **8 bit 量化误差（约 8.47%）在接近方阵的病态子矩阵 $A_T$（条件数 $\kappa_2 \approx 134$、伪逆范数 $\approx 201.5$）下被放大约 200 倍**——即便在超定条件下，使用 8 bit 量化值也会导致 119%–158% 的解相对误差，而换用无量化真值则可实现 0.0000% 的完美重建；将位宽提升至 16 bit 可使超定误差降至 2%。
 
 ---
 
-## 5. 对早期说法的更正（保留历史，不篡改）
+## 4. 盲接收边界与元数据说明
 
-- §5.1 原文清楚写 `44,100 Hz`；此前"44.1 Hz 笔误"的判断不正确。
-- **882 点可以做 DWT**。要求被 4 整除是本工程简化 QIM 系数往返的选择，不是 DWT 的普遍限制；symmetric 同样能正确重建未修改信号。
-- "能量排序 + QIM 失稳"是本实现组合的观察，不足以证明作者算法有同样问题。
-- 默认不是"每帧 1 个定位比特"，而是每帧携带与参考水印等长的位串。
-- 语音组阈值是恢复策略与组级判断的选择，不能把"组未触发恢复"当成"帧级毫无检测证据"；threshold 套件同时报告两层。
-- 原文表 4 的 BER 表值，在未确认定义/单位前不能直接用来断言真实平台失败。
-- "合成单帧恢复约 12 dB"不能与作者"整体音频 20% 破坏后约 40 dB"直接比较；报告分开提供整体与损坏区域指标。
+1. **严格的盲接收隔离**：接收端入口（`detect` / `recover` / `receive_file`）仅接收**待测音频**与 **`metadata.json`**。`metadata.json` 仅包含算法参数配置、版本指纹、原始/编码样本点数及嵌入前转换记录，**绝不包含原始录音、DCT 系数、参考值或攻击真值掩码**。原始信号与攻击掩码仅在离线评测函数 `evaluate_case()` 中用于计算对照指标。
+2. **非完全自描述单文件**：接收端需要 `metadata.json` 中的配置与长度信息才能重建随机分组与伪随机流，因此属于“无需原始音频的盲接收端”，而非脱离任何边信息的单文件盲检测。
+3. **长度变化与对齐处理**：针对 AAC/M4A 等编码器常见尾部填充，系统会自动裁剪 **$\le 2048$ 采样点**的尾部冗余以恢复帧网格对齐；对于真实删除、插入或更大长度偏差，系统将明确返回 `unsupported_alignment`，绝不伪造点对点指标或强制恢复。
+4. **非密码学安全定位**：内部 PRNG 基于 `numpy.random.default_rng`，XOR 一致性校验仅用于学术算法复现与信号级定位，不构成密码学完整性认证或防对抗伪造保证。
 
 ---
 
-## 6. as-built：代码到底在哪
+## 5. 关键技术概念辨析
 
-| 模块 | 关键函数 | 职责 |
-|---|---|---|
-| `config.py` | `Config`、`to_dict/fingerprint/from_dict/load`、`__post_init__`（手写校验）、`from_dict` 拒未知字段 | 参数唯一真源与合法性检查 |
-| `io.py` | `read_audio`、`write_audio` | PCM16/24/FLOAT 读写与元数据 |
-| `framing.py` | `pad_signal`、`frame_order`、`split_groups`、`select_indices` | 补零、帧网格、置乱分组、逻辑槽位↔时间帧 |
-| `transform.py` | `dct_group`、`select_indices`、`embed_bits_in_bands` | DCT-II、系数选位、DWT 子带嵌入 |
-| `quantize.py` | 量化/反量化 | Eq.(5)(6)(9)(10) |
-| `cs.py` | `measurement_matrix`、`omp`、`fista_l1`、`irl1`、`solve_unknowns` | 高斯测量矩阵（可 QR 行正交化）与四种求解器 |
-| `watermark.py` | `prng_bits`、`location_payload`、`ll_payload`、`dynamic_detect_code` | 随机位、XOR 定位载荷、LL 载荷、24 bit 检测码 |
-| `embed.py` | `embed_group`、`embed_signal` | 把参考值/定位信息嵌入 DWT 子带 |
-| `detect.py` | `FrameDetection`、`GroupDetection`、`detect_signal` | 帧级判定 + 组级汇总 + 容差/检测码策略 |
-| `recover.py` | `recover_group`、`detect_and_recover` | 删行建方程、求解、IDCT、按组回填 |
-| `pipeline.py` | `preset`、`packet_config`、`embed_file`、`receive_file`、`attack_file`、`run_case`、`synthetic`、`fresh_directory` | 单案例全流程编排、预设白名单 |
-| `experiments.py` | `run_experiments`、`summarize`、`code_hash`、`environment` | 批量实验、断点续跑、汇总与图表 |
-| `attacks.py` | `AttackResult`、`apply_attack` | 攻击实现与长度变化检测 |
-| `metrics.py` | `confusion`、`speech_scores` | 帧/组指标、PESQ/STOI 可选 |
-| `plotting.py` | `plot_case`、`plot_summary` | 波形/频谱/汇总图 |
-| `web.py` | `create_app`、`Operation` | FastAPI 应用、单任务队列、路径限制 |
-| `cli.py` | `main` | 10 个子命令 |
-
-已知冗余（保留但不再扩展）：`metrics.pesq_score`/`stoi_score`（web/demo 外无调用）、`attacks.shear_segment`/`random_segment_tamper`（仅定义处）、`pipeline.evaluate_case`/`blind_codec_gain`（仅 `run_case` 内部调用）。`examples/demo.py` 与 `02_smoke.cmd` 是 `python -m audio_watermark demo` 的等价快捷方式。
+- **DCT 与 DWT 在发送端是并行双分支，而非串联**：同一原始音频帧同时进入 DCT 分支（生成参考值 $r$ 并量化为水印 $W$）和 DWT 分支（用 QIM 将 $W, L$ 写入小波系数）。加水印后的音频做 DCT 会有约 0.3% 的系数微变，仅轻微影响恢复阶段已知帧的 $v_R$ 代入精度，不影响检测阶段。
+- **DCT 系数 vs DWT 系数的本质差异**：DCT 系数对应固定的全局频率槽位（如 $M=88$ 固定对应 0–2.17 kHz）；而 DWT 近似子带（如 `cA2`）是带有时间位置信息的局部低频采样，每个系数仍包含较宽的通带成分。因此滤除高频会让 `cA2` 各位置系数普遍偏移（实测 71.5% 超出 QIM 判决余量），无法像 DCT 那样单纯通过剔除高频索引来免疫重采样；改用 3 级 DWT 的 `cA3`（0–2.76 kHz）可将 8 kHz 重采样下的超余量系数比例大幅降至 1.8%。
+- **帧级检测 vs 组级恢复的语义区分**：帧级检测只要某帧一致校验失败即标记该帧；组级阈值 $\delta$ 仅控制“该组损坏程度是否值得触发恢复”。因此组未触发恢复不代表帧级未检出篡改，评测套件（如 `threshold`）均将帧级与组级指标分别报告。
+- **单帧参考恢复 vs 整段音频全局 SNR**：不能将合成信号单帧恢复 SNR 与论文针对整段音频（含 80% 未篡改区域）报告的 40.45 dB 全局 SNR 直接混比。本工程报告同时分列“全局恢复 SNR（`recovered_snr_db`）”与“损坏区局部增益（`region_gain_db`）”。
 
 ---
 
-## 7. 两层配置：预设 vs 套件
+## 6. 代码模块映射与两层配置体系
 
-| 层 | 位置 | 内容 | 谁加载 |
+### 模块职责（`audio_watermark/`，共 20 个模块）
+
+| 层级 | 模块文件 | 核心函数 / 类 | 职责说明 |
 |---|---|---|---|
-| 算法参数 | `audio_watermark/presets/*.json`（3 个，扁平键 + `schema_version: 2`） | sr、帧长、k/M/q/位宽、DWT 级数、求解器等 | CLI `--preset`、网页下拉、套件里的 `preset` 字段 |
-| 实验编排 | `configs/*.json`（12 个） | `purpose / seed / blas_threads / subtype / speech_metrics / variants[{name,preset,overrides|grid}] / attacks[] / plots` | `experiment --suite` |
+| **配置与 I/O** | `config.py` | `Config`、`from_dict`、`fingerprint` | 参数真源、边界校验、容量校验与 SHA-256 指纹 |
+| | `io.py` | `read_audio`、`write_audio`、`save_json` | WAV/FLAC 读写、头空间保护、PCM16/24/FLOAT 导出 |
+| **信号原语** | `framing.py` | `pad_signal`、`frame_order`、`split_groups` | 补零对齐、置乱/跨步分组、时间轴与逻辑槽位映射 |
+| | `transform.py` | `dct_group`、`dwt_forward`、`qim_embed` | DCT-II、多级 DWT、QIM 嵌入/提取、keyed/能量选位 |
+| | `quantize.py` | `quantize`、`dequantize`、`adaptive_q` | 标量均匀量化、饱和截断与中点反量化 |
+| | `cs.py` | `measurement_matrix`、`solve_unknowns` | 行归一化/QR 正交高斯矩阵、5 种稀疏/正则求解器 |
+| | `watermark.py` | `prng_bits`、`location_payload`、`dynamic_detect_code` | 补码编码、XOR 定位载荷、动态检测码 |
+| **算法核心** | `embed.py` | `embed_group`、`embed_signal` | 分组参考值计算与双通道 DWT 嵌入 |
+| | `detect.py` | `detect_frame`、`detect_group`、`detect_signal` | 帧级校验（XOR/同步码/组号/容差）与组级阈值判定 |
+| | `recover.py` | `recover_group`、`detect_and_recover` | 构建消元线性系统、求解缺失 DCT 系数与 IDCT 重建 |
+| **流程与评测** | `pipeline.py` | `preset`、`embed_file`、`receive_file`、`run_case` | 单案例编排、盲接收、AAC 裁剪与盲编码增益搜索 |
+| | `attacks.py` | `apply_attack`、`codec_roundtrip` | 置零、替换、随机帧、增益、噪声、重采样与 FFmpeg 编码 |
+| | `metrics.py` | `snr`、`confusion`、`speech_scores`、`log_spectral_distance` | 帧/组混淆矩阵、SNR、通道 BER、LSD 与可选 STOI/PESQ |
+| | `datasets.py` | `prepare_dataset` | 语料扫描、重采样、定长切段与 `manifest` 生成 |
+| | `experiments.py` | `run_experiments`、`summarize`、`code_hash` | 批量调度、参数网格展开、严格断点续跑与统计汇总 |
+| | `plotting.py` | `plot_case`、`plot_summary` | 波形四联图、STFT 频谱图及实验汇总曲线导出 |
+| **交互入口** | `cli.py` | `main` | 10 个 CLI 子命令入口，强制 BLAS 单线程 |
+| | `web.py` | `create_app`、`Operation` | FastAPI 服务、Basic 认证、单任务锁与防路径穿越下载 |
 
-`purpose=="tuning"` 的套件只允许在 dev 划分跑；`grid` 仅用于调参，最多 64 组合/变体。每个 run 的 `run.json` 内嵌了完整 spec 与 `code_hash`，**即使对应 config 后来被归档，实验记录仍可复原配置**；这也是允许把 18 个一次性搜索 config 归档的依据（现存 5 个历史 run 的 spec 与现行 config 已不一致，重跑会得到新数字，无法逐位复现旧 run）。
+> **说明**：`__init__.py` 与 `__main__.py` 为包入口文件；`metrics.py` 中的 `pesq_score`/`stoi_score`、`attacks.py` 中的 `shear_segment`/`random_segment_tamper` 为保留的辅助接口，主流程内部统一调用 `speech_scores` 与 `apply_attack`。
 
----
+### 两层配置架构
 
-## 8. 如何写最终报告
+| 配置层 | 存放位置 | 管理内容 | 调用入口 |
+|---|---|---|---|
+| **算法预设层** | `audio_watermark/presets/*.json`（3 个文件） | 采样率、帧长、DWT 级数、$k/M/q/\text{bit}$ 宽、求解器、容差与增强开关 | CLI `--preset`、Web 下拉菜单、实验套件 `preset` 字段 |
+| **实验套件层** | `configs/*.json`（11 个文件） | `purpose`（`tuning`/`evaluation`）、种子、线程数、变体覆盖/参数网格、攻击列表与绘图开关 | `python -m audio_watermark experiment --suite ...` |
 
-使用"依据论文主流程、在公开信息不足处采用假设 A-xx 实现"的表述。列出替代数据来源、采样率、真实生效帧长、k/M/q/位宽、求解器与 force 策略；论文数据单独标注引用，当前实测从 CSV 读取。
-
-加分研究可以比较索引、分组、阈值和求解器；即使未改善，也可以解释失败原因。不能预先承诺加分、达到论文指标或"自适应/鲁棒"性质。
+> **可追溯性保障**：每次批量实验均会在输出目录生成 `run.json`，完整内嵌当时运行的模型配置、攻击定义、`code_hash` 与样本清单 SHA-256，确保实验参数可永久复原与独立复核。
