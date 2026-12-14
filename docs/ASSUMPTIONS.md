@@ -12,7 +12,7 @@
 2. **DCT 压缩表示**：对每帧做正交归一化 DCT-II，截断保留低频系数，组内拼接为向量 $v$；
 3. **压缩感知测量**：由共享随机种子生成行归一化高斯测量矩阵 $A$，计算参考值 $r = A v$；
 4. **量化与编码**：对参考值做标量量化并按帧分配，同时计算定位载荷 $L = W \oplus R$；
-5. **多级 DWT 嵌入**：在细节子带写入恢复参考水印 $W$，在低频近似子带写入同步/检测码与定位信息（`best_recovery` 采用分离存放策略 `split_payload`）；
+5. **多级 DWT 嵌入**：在细节子带写入恢复参考水印 $W$，在低频近似子带写入同步/检测码与定位信息（`best_balanced` 采用分离存放策略 `split_payload`）；
 6. **盲检测与帧级定位**：接收端仅凭音频与配置参数提取水印，通过一致性校验定位篡改帧并统计组内损伤；
 7. **组级恢复与重建**：利用完好帧的参考值构建线性方程组，扣除已知分量后反解损坏帧的 DCT 系数，经 IDCT 重建并回填。
 
@@ -27,23 +27,23 @@
 | 编号 | 设计项 | 本工程实现规格 | 原文依据与缺口说明 |
 |---|---|---|---|
 | **论文基准** | 采样率、帧长、组大小 | `sr = 44100 Hz`，20 ms/帧，`m = 10` 帧/组 | 论文 §5.1 明确给出 44,100 Hz、20 ms、10 帧/组 |
-| **A-01** | 每组参考值数量 $k$ | `paper_faithful`：100；`best_balanced`：160；`best_recovery`：400（均分至 10 帧） | 原文未给出 $k$ 的具体数值 |
-| **A-02** | DCT 保留系数数 $M$ | 按 `round(dct_keep_ratio × frame_len)` 保留前 $M$ 项：`paper_faithful` 88（0.10）、`best_balanced` 44（0.05）、`best_recovery` 110（0.125） | 原文未明确保留系数的比例与具体范围 |
+| **A-01** | 每组参考值数量 $k$ | `paper_faithful`：100；`best_recovery`：160；`best_balanced`：400（均分至 10 帧） | 原文未给出 $k$ 的具体数值 |
+| **A-02** | DCT 保留系数数 $M$ | 按 `round(dct_keep_ratio × frame_len)` 保留前 $M$ 项：`paper_faithful` 88（0.10）、`best_recovery` 44（0.05）、`best_balanced` 110（0.125） | 原文未明确保留系数的比例与具体范围 |
 | **A-03** | Eq.(13) 恢复求解器 | 支持 `lstsq` / `omp` / `ridge` / `lasso`（FISTA-L1）/ `irl1` 五种；三套预设均采用 `lasso`（经实测在超定与欠定下综合最优） | 原文 Eq.(13) 未指定数值求解算法 |
 | **A-04** | 系数嵌入与提取算子 | 双格点抖动调制 QIM（步长 $\alpha = 0.01$：bit 0 量化至 $k\alpha$，bit 1 至 $k\alpha + \alpha/2$） | 原文 Fig.3 仅示意在强度 $\alpha$ 下以 $\alpha w$ 替换系数，未给出可盲逆的数学公式；QIM 属工程实现选择 |
 | **A-04b** | 嵌入位置选择规则 | 三套预设默认 `index_mode = "keyed"`（由 `seed / group / slot` 派生固定伪随机位置）；代码保留 `energy` 与 `energy_rank` 供消融对比 | 原文倾向“高频大能量系数”，但 QIM 写入会改变系数值导致收发两端能量排序失配；`keyed` 确保两端选位严格同步 |
-| **A-05** | 参考值比特表示 | `paper_faithful` / `best_recovery`：8 bit 有符号二进制补码；`best_balanced`：10 bit 补码 | 原文未给出比特编码与打包格式 |
-| **A-06** | 标量量化与反量化 | `paper_faithful`：$q=2.5, R_{\max}=128$；`best_balanced`：$q=3.5, R_{\max}=512$；`best_recovery`：$q=3.5, R_{\max}=128$；向下取整并饱和截断，统一采用中点重建 $(t+0.5)\cdot q / R_{\max}$ | 原文 Eq.(5)(6)(9)(10) 未给参数数值，且原文 Eq.(10) 负半轴公式与 Eq.(9) 区间定义存在笔误，本实现修正为统一中点重建 |
+| **A-05** | 参考值比特表示 | `paper_faithful` / `best_balanced`：8 bit 有符号二进制补码；`best_recovery`：10 bit 补码 | 原文未给出比特编码与打包格式 |
+| **A-06** | 标量量化与反量化 | `paper_faithful`：$q=2.5, R_{\max}=128$；`best_recovery`：$q=3.5, R_{\max}=512$；`best_balanced`：$q=3.5, R_{\max}=128$；向下取整并饱和截断，统一采用中点重建 $(t+0.5)\cdot q / R_{\max}$ | 原文 Eq.(5)(6)(9)(10) 未给参数数值，且原文 Eq.(10) 负半轴公式与 Eq.(9) 区间定义存在笔误，本实现修正为统一中点重建 |
 | **A-07** | 小波基与边界模式 | `db4` 正交小波、`periodization` 边界延拓；代码同时支持 `symmetric` 模式用于对照 | 原文未指定小波基函数及边界处理方式 |
-| **A-08** | 帧头与定位载荷布局 | 标准模式：7 bit 同步码 `0011011` + 16 bit 组号 + 等长 XOR 载荷 $L$；`best_recovery`（`split_payload=true`）：24 bit PRNG 动态检测码独存 `cA3`，$W$ 与 $L$ 共用细节子带 | 7 bit 同步码来自原文；组号位宽、载荷拼接布局及动态检测码为工程扩展 |
-| **A-09** | 有效帧网格对齐 | `paper_faithful` / `best_balanced` 为 **884 点**（≈20.045 ms）；`best_recovery` 为 **880 点**（≈19.955 ms） | 20 ms @ 44.1 kHz 对应 882 点；因本实现要求帧长整除 $2^{\text{dwt\_level}}$ 以简化多级 DWT 系数与样本长度对齐，故采用 884（整除 4）与 880（整除 8） |
+| **A-08** | 帧头与定位载荷布局 | 标准模式：7 bit 同步码 `0011011` + 16 bit 组号 + 等长 XOR 载荷 $L$；`best_balanced`（`split_payload=true`）：24 bit PRNG 动态检测码独存 `cA3`，$W$ 与 $L$ 共用细节子带 | 7 bit 同步码来自原文；组号位宽、载荷拼接布局及动态检测码为工程扩展 |
+| **A-09** | 有效帧网格对齐 | `paper_faithful` / `best_recovery` 为 **884 点**（≈20.045 ms）；`best_balanced` 为 **880 点**（≈19.955 ms） | 20 ms @ 44.1 kHz 对应 882 点；因本实现要求帧长整除 $2^{\text{dwt\_level}}$ 以简化多级 DWT 系数与样本长度对齐，故采用 884（整除 4）与 880（整除 8） |
 | **A-10** | 分组与伪随机流 | 填充后总帧数经固定种子排列后分组；矩阵、选位、XOR 流均按用途分域加盐（salt）派生 | 原文提及随机帧序列，未指定 PRNG 算法与域隔离方式 |
-| **策略选择** | 语音恢复触发阈值 $\delta$ | 组内被标记帧数严格大于 `tamper_threshold` 时触发恢复（`paper_faithful` 为 `> 3`；`best_balanced` / `best_recovery` 设为 `0`，即只要有损坏帧即尝试恢复） | 原文提及语音阈值 $\delta=3$，但边界语义（`>` 与 `>=`）未严格界定 |
+| **策略选择** | 语音恢复触发阈值 $\delta$ | 组内被标记帧数严格大于 `tamper_threshold` 时触发恢复（`paper_faithful` 为 `> 3`；`best_recovery` / `best_balanced` 设为 `0`，即只要有损坏帧即尝试恢复） | 原文提及语音阈值 $\delta=3$，但边界语义（`>` 与 `>=`）未严格界定 |
 
 ### 容量约束与预设白名单
 
 - **容量校验**：`Config.__post_init__` 在初始化时即强制检查子带容量。例如在 2 级 DWT（884 点/帧）下，LL 子带容量为 221 系数，细节子带合计 663 系数；`paper_faithful` 下 LL 需写入 $7 + 16 + 80 = 103\text{ bit}$，细节子带写入 $80\text{ bit}$。若强行设置 $k=440$、8 bit，载荷将超出子带容量并立即抛出 `payload exceeds capacity`。
-- **可用预设**：`pipeline.preset()` 仅开放 3 个经过完整测试与验证的预设：`paper_faithful`、`best_balanced`、`best_recovery`。传入其他名称将抛出 `ValueError: unknown preset`。
+- **可用预设**：`pipeline.preset()` 仅开放 3 个经过完整测试与验证的预设：`paper_faithful`、`best_recovery`、`best_balanced`。传入其他名称将抛出 `ValueError: unknown preset`。
 
 ---
 

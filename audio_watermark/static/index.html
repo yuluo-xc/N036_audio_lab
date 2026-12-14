@@ -6,7 +6,7 @@
 <div class="notice"><strong>复现边界</strong> 本实现补填了 QIM、索引、压缩长度和求解器等未知细节，不等于作者代码。恢复可能不改善音质；合成示例仅用于功能测试。</div>
 <section class="workspace">
 <div class="controls">
-<h2>1 · 准备音频</h2><label for="preset">实现配置</label><select id="preset"><option value="paper_faithful">默认 · 贴近论文（LASSO）</option><option value="best_recovery">恢复最佳 · 大 M + QR（推荐）</option><option value="best_balanced">均衡 · 10 bit + LASSO</option></select>
+<h2>1 · 准备音频</h2><label for="preset">实现配置</label><select id="preset"><option value="paper_faithful">默认 · 贴近论文（LASSO）</option><option value="best_recovery">恢复增强 · 保 SNR（10 bit + LASSO）</option><option value="best_balanced">恢复最佳 · 低 SNR（大M + QR，推荐）</option></select>
 <label for="audioFile">WAV / FLAC，最长 30 秒</label><input id="audioFile" type="file" accept=".wav,.flac"><div class="row"><button id="embed">嵌入上传音频</button><button id="sample" class="secondary">使用合成示例</button></div>
 <details><summary>已有水印音频？导入接收端文件</summary><p>只需音频与配套 metadata.json，不需要原始音频。配套文件含实验设置，请勿当作加密密钥管理方案。</p><label for="received">接收的 WAV</label><input id="received" type="file" accept=".wav"><label for="metadata">metadata.json</label><input id="metadata" type="file" accept=".json"><button id="import" class="secondary">导入文件</button></details>
 <h2>2 · 模拟篡改</h2><label for="attack">操作</label><select id="attack"><option value="silence">指定区间置零（长度不变）</option><option value="replace">指定区间噪声替换</option><option value="random_frames">随机帧置零</option><option value="distributed">每逻辑组修改 1 帧</option><option value="delete">删除区间（测试失同步）</option><option value="insert">插入区间（测试失同步）</option><option value="gain">幅度 × 0.8</option><option value="noise">添加 30 dB 噪声</option><option value="mp3">MP3 64 kbps（需 FFmpeg）</option></select>

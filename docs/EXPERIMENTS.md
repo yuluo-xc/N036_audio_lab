@@ -103,11 +103,11 @@
 | `robustness.json` | 探索性评估 | 增益、加噪、3 kHz 低通、8 kHz 重采样、MP3/AAC/Opus 编码与真删插同步测试 |
 | `threshold.json` | 探索性评估 | 每组损坏 1/2/3/4 帧下，默认组阈值（$>3$）与强制恢复（`force=true`）对比 |
 | `final_validation_pf.json` | **正式全量** | `paper_faithful` 在 7 类攻击（无攻击、20%/40% 随机帧、8k/16k/22k 重采样、MP3 64k）全量验证 |
-| `final_validation_balanced.json` | **正式全量** | `best_balanced`（均衡保真档）在上述同口径 7 类攻击下的全量验证 |
-| `final_validation_recovery.json` | **正式全量** | `best_recovery`（恢复最佳档，含 QR 行正交化开关开启）在上述同口径 7 类攻击下的全量验证 |
-| `ortho_off.json` | 正式对照 | 关闭 `best_recovery` 的 QR 行正交化开关，用于与 `final_validation_recovery.json` 做 A/B 对照 |
-| `codec128_full.json` | 专项验证 | `best_recovery` 开启/关闭盲编码增益搜索在 MP3 128 kbps 下的全量对比 |
-| `speech_metrics_pilot.json` | 专项试测 | 开启 `speech_metrics` 实测 `best_recovery` 的 STOI 语音可懂度指标 |
+| `final_validation_recovery.json` | **正式全量** | `best_recovery` 在上述同口径 7 类攻击下的全量验证 |
+| `final_validation_balanced.json` | **正式全量** | `best_balanced`（含 QR 行正交化开关开启）在上述同口径 7 类攻击下的全量验证 |
+| `ortho_off.json` | 正式对照 | 关闭 `best_balanced` 的 QR 行正交化开关，用于与 `final_validation_balanced.json` 做 A/B 对照 |
+| `codec128_full.json` | 专项验证 | `best_balanced` 开启/关闭盲编码增益搜索在 MP3 128 kbps 下的全量对比 |
+| `speech_metrics_pilot.json` | 专项试测 | 开启 `speech_metrics` 实测 `best_balanced` 的 STOI 语音可懂度指标 |
 
 ### 报告引用的核心实验产出索引
 
@@ -119,13 +119,12 @@
 | 组阈值策略对比 | `outputs/threshold_3807_31605/` | 10 case（1 样本 × 2 策略 × 5 密度） |
 | 流程冒烟测试 | `outputs/smoke_101_21860/` | 12 case（3 样本 × 4 攻击） |
 | 三预设全量验证 | `outputs/finalval_{test,cet4}_{pf,balanced,recovery}/` | 777 case（`test` 24 段 + `cet4` 13 段 × 3 预设 × 7 攻击） |
-| QR 正交化对照 & 现行 `best_recovery` 全量复核 | `outputs/ortho_{test,cet4}_{off,on}/` | `test` 168 case / `cet4` 91 case（其中 `ortho_*_on` 即现行 `best_recovery` 全量结果） |
+| QR 正交化对照 & 现行 `best_balanced` 全量复核 | `outputs/ortho_{test,cet4}_{off,on}/` | `test` 168 case / `cet4` 91 case（其中 `ortho_*_on` 即现行 `best_balanced` 全量结果） |
+| 8 kHz 重采样误报复核 | 并入 `outputs/finalval_{test,cet4}_{pf,balanced,recovery}/` 的 `rs8` 攻击列 | 全量 777 已含 8 kHz，不再单独保留旧目录 |
 | MP3 128 kbps 与盲增益验证 | `outputs/codec128_*`（历史对照另见归档目录） | `test` 144 case / `cet4` 78 case |
 | STOI 语音感知试测 | `outputs/speech_metrics_test_182542/` | 9 case（STOI 实测） |
 
 > 注：为控制交付包与工作区体积，上述 `outputs/` 目录及历史参数搜索归档（`outputs/_archive/`）不随发布压缩包分发，均可在本地按本文命令重新生成。
->
-> 命名说明（2026-12-14 对调）：旧 `best_recovery`（保 SNR 均衡档）→ 现 `best_balanced`；旧 `best_balanced`（恢复最好档）→ 现 `best_recovery`。历史输出目录已按新名归档（`finalval_*_{balanced,recovery}`、`ortho_*`），`run.json` 内嵌的 `spec.preset` 为当时记录，保留旧名不改。
 
 ---
 

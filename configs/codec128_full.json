@@ -7,12 +7,12 @@
   "variants": [
     {
       "name": "base",
-      "preset": "best_recovery",
+      "preset": "best_balanced",
       "overrides": {}
     },
     {
       "name": "search",
-      "preset": "best_recovery",
+      "preset": "best_balanced",
       "overrides": {
         "codec_gain_search": true
       }
