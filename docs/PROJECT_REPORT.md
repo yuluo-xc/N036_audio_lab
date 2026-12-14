@@ -2,7 +2,7 @@
 
 - **复现论文**：Hu et al., *A semi fragile watermarking algorithm based on compressed sensing applied for audio tampering detection and recovery*, *Multimedia Tools and Applications*, 2022, 81: 17729–17746. DOI: [10.1007/s11042-022-12719-0](https://doi.org/10.1007/s11042-022-12719-0)
 - **项目定位**：带显式假设的独立研究复现（论文作者源码、私有语料及部分关键参数未公开，本工程在完整保留论文主链路的前提下，以假设 `A-01`～`A-10` 补全缺口）
-- **工程版本**：`0.2.0` ｜ **提交命名**：`王俊贤2021_何雨晨2173_基于压缩感知的半脆弱音频水印算法复现`
+- **工程版本**：`0.2.0` ｜ **提交命名**：`王俊贤2021_何雨晨2173_基于压缩感知的音频半脆弱水印`
 - **团队成员**：王俊贤（学号 `1120242021`）、何雨晨（学号 `1120242173`）
 - **代码仓库**：<https://github.com/yuluo-xc/N036_audio_lab>
 - **在线演示**：<http://124.70.92.208:8000>（Basic 认证，用户名 `n036`，口令由部署者在服务器维护）
