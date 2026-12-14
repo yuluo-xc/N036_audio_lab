@@ -7,7 +7,7 @@
   "variants": [
     {
       "name": "ortho_off",
-      "preset": "best_balanced",
+      "preset": "best_recovery",
       "overrides": {
         "orthonormal_measurements": false
       }

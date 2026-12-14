@@ -6,8 +6,8 @@
   "speech_metrics": true,
   "variants": [
     {
-      "name": "best_balanced",
-      "preset": "best_balanced"
+      "name": "best_recovery",
+      "preset": "best_recovery"
     }
   ],
   "attacks": [

@@ -37,7 +37,7 @@ def main():
         paths = sorted((ROOT / f"data/prepared_{corpus}/audio").glob("*.wav"))[:6]
         for tag, overrides in (("off", {"alpha_normalize": False}),
                                ("t05", {"alpha_normalize": True, "alpha_target_rms": 0.05})):
-            cfg = Config.from_dict({**preset("best_balanced").to_dict(), **overrides})
+            cfg = Config.from_dict({**preset("best_recovery").to_dict(), **overrides})
             mism, sync_fail, flags = [], [], []
             before, after, recall, fpr = [], [], [], []
             for p in paths:

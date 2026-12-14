@@ -25,9 +25,9 @@ def make_cfg(name):
     from audio_watermark.pipeline import preset
 
     if name.startswith("strong"):
-        cfg = preset("best_balanced")
-    else:
         cfg = preset("best_recovery")
+    else:
+        cfg = preset("best_balanced")
     over = {}
     if name == "strong_q2.5":
         over = {"q": 2.5}
