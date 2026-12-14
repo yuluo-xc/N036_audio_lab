@@ -20,3 +20,7 @@ out/
 ~$*.pptx
 # local work diary written by the workbuddy plugin
 .workbuddy/
+# 答辩/汇报材料：只保存在本地，不进代码仓库（PPT、逐字稿及其构建脚本）
+N036_答辩汇报*.pptx
+N036_双人答辩逐字稿*.docx
+scripts/deck/
