@@ -117,3 +117,34 @@ cd /opt/src && sudo bash deploy/install.sh
 | `pip` 报错 `ReadTimeoutError` | 云主机直连官方 PyPI 网络不稳定；请使用华为云/清华 PyPI 镜像（最新版 `install.sh` 已内置自动镜像与回退） |
 | 健康检查曾误报失败但服务实际已运行 | 开启 Basic 认证后 `/api/health` 未带凭据返回 `401` 属正常行为；新版 `install.sh` 已将 `401` 视为就绪并自动携口令复验 |
 | 更换口令后浏览器仍沿用旧凭据 | 浏览器缓存了 Basic 认证信息，请关闭全部标签页重开或使用无痕/隐私窗口访问 |
+
+
+---
+
+## 5. 算法研究平台接入端点（/platform/*）
+
+为向课程「算法研究前端」平台提交本组方法，服务在原有 `/api/*` 之外新增了一组**公开**端点（本地 UI 的 Basic 认证与跨域写保护保持不变）：
+
+| 端点 | 方法 | 说明 |
+|---|---|---|
+| `/platform/process` | POST `multipart/form-data` | 字段：`audio`（音频文件，≤10 MB、≤30 秒）、`method_id`（`group_36_audio_watermark`）、`parameters`（JSON 字符串）。成功返回 `{"message","artifacts":[{kind,label,filename,url}]}`；错误返回 `{"error":"…"}`（400/404/413/422/429/500）。 |
+| `/platform/files/{token}/{filename}` | GET | 公开读取结果文件，白名单：`watermarked.wav`、`attacked.wav`、`recovered.wav`、`detection_recovery.png`、`report.json`。 |
+| `/platform/*` | OPTIONS | CORS 预检（`Access-Control-Allow-Origin: *`）。 |
+
+- **免鉴权、开放 CORS**：平台页面以 `credentials: 'omit'` 跨域调用并直接加载结果 URL；`/api/*` 的 Basic 认证与跨域写拒绝不受影响。
+- **参数**：`preset`（`paper_faithful` / `best_balanced` / `best_recovery`）、`tamper_type`（`zero_range` / `random_frames` / `replace` / `none`）、`tamper_start`、`tamper_end`、`tamper_ratio`（0.05–0.6）；未列出的参数会被显式拒绝（400）。
+- **结果文件**：落在服务 `--workdir`（默认 `outputs/web/`）的 `<token>/` 目录，不自动过期；删除该目录即清理；取消请求不会回滚已写入文件；单任务锁忙时返回 `429 {"error":"算法服务正忙，请稍后重试"}`。
+- **平台登记**：fork 仓库 `public/methods/group_36_audio_watermark.json` 的 `adapter.endpoint` 指向 `http://124.70.92.208:8000/platform/process`；样例由 `scripts/make_platform_samples.py` 经同一 HTTP 契约生成。
+- **本地验证**：`pytest tests/test_platform.py -q`（3 项契约测试）；或启动服务后：
+  ```bash
+  curl -F "audio=@sample.wav" -F "method_id=group_36_audio_watermark" \
+       -F 'parameters={"preset":"best_recovery","tamper_type":"zero_range"}' \
+       http://127.0.0.1:8000/platform/process
+  ```
+- **云端同步**：在云主机上重装（install.sh 会把代码从 `/opt/src` 同步到安装目录并重启服务）：
+  ```bash
+  ssh root@124.70.92.208
+  cd /opt/src && git fetch origin && git reset --hard origin/main
+  bash /opt/src/deploy/install.sh
+  ```
+  重启后验证 `OPTIONS /platform/process` 返回 `204` 且带 `Access-Control-Allow-Origin: *`；`/api/health` 仍为 `401`（带 Basic 凭据为 `200`）。

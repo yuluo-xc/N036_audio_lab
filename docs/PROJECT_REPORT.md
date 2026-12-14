@@ -259,7 +259,7 @@
 
 ### 2.7 工程架构与交互交付形态
 
-整个系统由 **20 个 Python 模块（共 2,669 行代码）**、**3 套算法预设**、**11 个实验套件配置**、**41 个自动化测试用例**及完整的前后端/部署工具组成：
+整个系统由 **21 个 Python 模块（共 2,945 行代码）**、**3 套算法预设**、**11 个实验套件配置**、**44 个自动化测试用例**及完整的前后端/部署工具组成：
 
 - **算法与核心层**：`config.py`、`io.py`、`framing.py`、`transform.py`、`quantize.py`、`cs.py`、`watermark.py`、`embed.py`、`detect.py`、`recover.py`。
 - **实验与评测隔离层**：`pipeline.py`（盲接收与评测隔离）、`attacks.py`（攻击模拟）、`metrics.py`（指标计算）、`datasets.py`（数据集预处理）、`experiments.py`（断点续跑与哈希追溯）、`plotting.py`（可视化绘图）。
@@ -267,6 +267,7 @@
   - **命令行（`cli.py`）**：提供 `doctor / demo / embed / attack / detect / recover / prepare / experiment / summarize / serve` 共 10 个子命令，并配套 Windows 一键脚本 `01_setup.cmd`～`04_experiments.cmd`。
   - **Web 演示系统（`web.py` + `static/`）**：基于 FastAPI 构建，支持音频上传/合成示例、指定区间或随机帧攻击、盲检测帧级定位表、恢复对比播放与波形/频谱四联图展示；内置 HTTP Basic 认证、单任务 CPU 锁与路径防穿越检查。
   - **云端与容器部署**：提供 `deploy/install.sh`（Ubuntu systemd 一键脚本，已在华为云 ECS 实测通过）、`Dockerfile`、`compose.yaml` 与 `deploy/nginx.conf`。
+  - **算法研究平台适配层（`platform_adapter.py` + `web.py` 的 `/platform/*` 路由）**：按课程「算法研究前端」平台契约提供公开端点 `POST /platform/process` 与结果文件 `GET /platform/files/…`（免 Basic 认证、开放 CORS、结果文件白名单、参数显式校验），复用同一条算法流水线并输出四联图与 `report.json`；契约测试见 `tests/test_platform.py`，平台登记见本组 Fork 仓库（`group_36_submission` 分支）。
 
 ---
 
@@ -284,7 +285,7 @@
 | 语音感知扩展库 | `pystoi 0.4.1`（已安装并在试测套件实测）；`pesq` 未安装（Windows 需 MSVC 编译） |
 | 计算模式 | 纯 CPU，强制 BLAS 单线程（`threadpoolctl` 限制），无 GPU 路径 |
 
-**自动化测试验证**：执行 `python -m pytest tests -q` 获得 **41 passed（1 条 Starlette 弃用警告）**，全面覆盖参数边界与容量拒绝、DWT/QIM 往返、量化饱和、OMP/LASSO 求解、独立子进程盲检测、`delete` 攻击长度拒识、断点续跑与 `dev`/`test` 隔离守卫，以及 Web API 端到端与 Basic 认证流程。
+**自动化测试验证**：执行 `python -m pytest tests -q` 获得 **44 passed（1 条 Starlette 弃用警告）**，全面覆盖参数边界与容量拒绝、DWT/QIM 往返、量化饱和、OMP/LASSO 求解、独立子进程盲检测、`delete` 攻击长度拒识、断点续跑与 `dev`/`test` 隔离守卫、Web API 端到端与 Basic 认证流程，以及平台契约 `/platform/process` 的正常链路、错误封装、CORS 预检、鉴权边界与结果文件白名单。
 
 ### 3.2 替代语料与预处理规范
 
@@ -519,7 +520,7 @@ $$(1 - 0.12)^{80} \approx 3.6 \times 10^{-5}$$
 
 ```powershell
 01_setup.cmd                                        # 建 .venv 虚拟环境、装依赖、执行 doctor 自检
-02_smoke.cmd                                        # 运行 41 项 pytest 测试 + 合成信号 demo
+02_smoke.cmd                                        # 运行 44 项 pytest 测试 + 合成信号 demo
 03_web.cmd                                          # 启动本地 Web 服务（http://127.0.0.1:8000）
 04_experiments.cmd "data\prepared_test\manifest.json" tampering
 04_experiments.cmd "data\prepared_dev\manifest.json" ablation
@@ -551,12 +552,13 @@ $$(1 - 0.12)^{80} \approx 3.6 \times 10^{-5}$$
 
 使用 `scripts/make_release.py` 按白名单构建独立分发包并生成 `MANIFEST_SHA256.json`（含 `README.md`、`pyproject.toml`、依赖与约束文件、`01`～`04.cmd`、`Dockerfile`/`compose.yaml`、`audio_watermark/{*.py,presets/*.json,static/*}`、`configs/*.json`、`docs/*.md`、`tests/*.py`、`examples/*.py`、`scripts/*.py`、`scripts/analysis/*.py`、`deploy/{install.sh,nginx.conf}`）。`data/`、`outputs/`、`.venv/` 及含版权第三方资料均不进入交付包。
 
-### B.2 自动化测试覆盖范围（41 个用例）
+### B.2 自动化测试覆盖范围（44 个用例）
 
-执行 `.\.venv\Scripts\python.exe -m pytest tests -q` 实测 **41 passed, 1 warning in 12.14s**（唯一警告为 Starlette 对测试客户端适配器的弃用提示），覆盖：
+执行 `.\.venv\Scripts\python.exe -m pytest tests -q` 实测 **44 passed, 1 warning in 23.36s**（唯一警告为 Starlette 对测试客户端适配器的弃用提示），覆盖：
 - **配置与原语**：参数范围、容量上限校验、JSON 指纹往返、分帧/置乱逆映射、DWT/QIM 无损往返、量化饱和、OMP 稀疏恢复；
 - **盲检测与恢复流程**：干净无误报、局部篡改定位、组阈值控制 vs `force` 强制恢复、FLOAT/PCM16/PCM24 写盘后在独立子进程中执行盲检测、`delete` 攻击返回 `unsupported_alignment`、PCM 削波保护与立体声拒识；
-- **实验引擎与 Web 服务**：语料预处理与 `manifest` 校验、断点续跑一致性守卫、`tuning` 禁入 `test` 集守卫、Web 端全流程 API、外部音频导入、Basic 认证与防跨站/防路径穿越校验。
+- **实验引擎与 Web 服务**：语料预处理与 `manifest` 校验、断点续跑一致性守卫、`tuning` 禁入 `test` 集守卫、Web 端全流程 API、外部音频导入、Basic 认证与防跨站/防路径穿越校验；
+- **平台契约（`/platform/*`）**：`/platform/process` 正常链路与错误封装（参数/时长/方法 ID/文件白名单）、CORS 预检与公开读取、Basic 认证边界、`tamper_ratio` 参数与 `flagged_intervals_seconds` 口径。
 
 ---
 
@@ -575,9 +577,9 @@ $$(1 - 0.12)^{80} \approx 3.6 \times 10^{-5}$$
 
 ### C.3 独立发布包解压验证
 
-经 `scripts/verify_release.py` 对发布包 `N036_audio_lab_20261214_public.zip`（2026-12-14 重打，SHA-256 与字节数记于 `outputs/` 同名 `.sha256`）在含空格路径下独立解压验证：
-- **安全与哈希校验**：通过路径遍历与大小安全校验，**80 个内容文件逐条 SHA-256 与 `MANIFEST_SHA256.json` 完全一致**（含清单文件共 81 条），包内无 `.venv` 或 `.pdf` 文件；
-- **纯净依赖重装**：在新建隔离 venv 中从 PyPI 全量安装（解析至 NumPy 2.5.5、SciPy 1.18.1、PyWavelets 1.10.0、FastAPI 0.165.2 等新版依赖），验证 `import audio_watermark` 指向解压目录后，**41 个 pytest 用例全部通过（56.82s）**，CLI `demo` 产出与基准完全一致。
+经 `scripts/verify_release.py` 对发布包 `N036_audio_lab_20261215_public.zip`（2026-12-15 重打，SHA-256 与字节数记于 `outputs/` 同名 `.sha256`）在含空格路径下独立解压验证：
+- **安全与哈希校验**：通过路径遍历与大小安全校验，**83 个内容文件逐条 SHA-256 与 `MANIFEST_SHA256.json` 完全一致**（含清单文件共 84 条），包内无 `.venv` 或 `.pdf` 文件；
+- **纯净依赖重装**：在新建隔离 venv 中从 PyPI 全量安装当前约束依赖后，验证 `import audio_watermark` 指向解压目录，**44 个 pytest 用例全部通过**，CLI `demo` 产出与基准完全一致。
 
 ### C.4 华为云 ECS 云端部署实测（2026-12-06）
 

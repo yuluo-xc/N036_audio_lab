@@ -75,7 +75,7 @@
 
 ## 6. 代码模块映射与两层配置体系
 
-### 模块职责（`audio_watermark/`，共 20 个模块）
+### 模块职责（`audio_watermark/`，共 21 个模块）
 
 | 层级 | 模块文件 | 核心函数 / 类 | 职责说明 |
 |---|---|---|---|
@@ -97,6 +97,7 @@
 | | `plotting.py` | `plot_case`、`plot_summary` | 波形四联图、STFT 频谱图及实验汇总曲线导出 |
 | **交互入口** | `cli.py` | `main` | 10 个 CLI 子命令入口，强制 BLAS 单线程 |
 | | `web.py` | `create_app`、`Operation` | FastAPI 服务、Basic 认证、单任务锁与防路径穿越下载 |
+| | `platform_adapter.py` | `parse_parameters`、`run_platform_job` | 课程算法研究平台适配：`/platform/*` 参数校验、受控模拟篡改、结果文件与 `report.json` 封装 |
 
 > **说明**：`__init__.py` 与 `__main__.py` 为包入口文件；`metrics.py` 中的 `pesq_score`/`stoi_score`、`attacks.py` 中的 `shear_segment`/`random_segment_tamper` 为保留的辅助接口，主流程内部统一调用 `speech_scores` 与 `apply_attack`。
 

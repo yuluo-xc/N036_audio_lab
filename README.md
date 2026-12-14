@@ -5,7 +5,7 @@
 - **项目成员**：王俊贤、何雨晨（课程大作业）
 - **工程定位**：带显式假设的独立研究复现（由于作者源码、私有语料及部分实现细节未公开，本工程在完整保留论文主链路的前提下，以显式假设 `A-01`～`A-10` 补全缺口，见 [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md)）
 - **工程版本**：`0.2.0` ｜ **运行环境**：Python 3.11 / 3.12（64 位），纯 CPU 运行，无需 GPU 或模型训练
-- **核心交付**：可运行工程（CLI + Web 演示界面 + 批量实验框架 + 41 项自动化测试）与完整项目报告 [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md)
+- **核心交付**：可运行工程（CLI + Web 演示界面 + 批量实验框架 + 44 项自动化测试）与完整项目报告 [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md)
 
 ---
 
@@ -31,7 +31,7 @@
 # 1. 创建 .venv 虚拟环境并安装依赖（不修改全局 Python）
 01_setup.cmd
 
-# 2. 运行 41 项自动化测试 + 合成信号全流程冒烟演示（无需外部数据集与 FFmpeg）
+# 2. 运行 44 项自动化测试 + 合成信号全流程冒烟演示（无需外部数据集与 FFmpeg）
 02_smoke.cmd
 
 # 3. 启动本地 Web 交互演示，浏览器访问 http://127.0.0.1:8000
@@ -56,6 +56,8 @@ py -3.11 -m venv .venv
 
 - **华为云 ECS 在线演示**：<http://124.70.92.208:8000>（已启用 Basic 认证，用户名 `n036`，口令由部署者在服务器 `/etc/n036/n036.env` 中维护；演示实例可能按需启停）
 - **一键部署脚本**：在 Ubuntu 24.04 上克隆仓库后执行 `sudo bash deploy/install.sh`，即可自动安装依赖、配置 systemd 服务与 Basic 认证。详见 [docs/DEPLOY.md](docs/DEPLOY.md)。
+- **算法研究平台接入**：课程「算法研究前端」平台通过公开端点 `POST /platform/process` 调用本方法（免 Basic 认证、开放 CORS、结果文件白名单），方法 ID `group_36_audio_watermark`；本组 Fork 提交仓库与提交说明见 <https://github.com/yuluo-xc/algorithm_research_frontend>（提交分支 `group_36_submission`）。端点、参数与本地校验方式见 [docs/DEPLOY.md](docs/DEPLOY.md) 第 5 节。
+- **数据与权重声明**：本方法为纯 CPU 信号处理算法，**无模型权重**；原始音频语料、实验产物（`outputs/`、`data/`）与发布压缩包因体积与版权原因不随 Git 仓库分发，可由公开数据集按 [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) 重建；发布包 `N036_audio_lab_20261215_public.zip` 的字节数与 SHA-256 记于 `outputs/` 同名 `.sha256`，独立解压验证见报告附录 C.3。
 
 ---
 
@@ -110,7 +112,7 @@ python -m audio_watermark serve --port 8000
 
 ```text
 N036_audio_lab/
-├─ audio_watermark/          # 核心 Python 包（20 个 .py 模块，共 2,669 行）
+├─ audio_watermark/          # 核心 Python 包（21 个 .py 模块，共 2,945 行）
 │  ├─ presets/               # 3 个主推算法预设（paper_faithful / best_balanced / best_recovery）
 │  └─ static/                # Web 前端静态资源（index.html / app.js / style.css）
 ├─ configs/                  # 11 个批量实验套件配置（JSON）
@@ -118,7 +120,7 @@ N036_audio_lab/
 ├─ examples/                 # 示例脚本（demo.py 等）
 ├─ scripts/                  # 发布打包与核验脚本（make_release / verify_release / verify_browser）
 │  └─ analysis/              # 14 个定量分析与实验辅助脚本
-├─ tests/                    # 6 个测试文件（共 41 个自动化测试用例）
+├─ tests/                    # 7 个测试文件（共 44 个自动化测试用例）
 ├─ deploy/                   # 云上部署脚本与反向代理配置（install.sh / nginx.conf）
 ├─ 01_setup.cmd ～ 04_experiments.cmd   # Windows 快捷入口脚本
 ├─ Dockerfile / compose.yaml # 容器化部署配置
@@ -170,5 +172,5 @@ N036_audio_lab/
 ## 7. 参考文献与致谢
 
 - **原始论文**：Hu et al., *A semi fragile watermarking algorithm based on compressed sensing applied for audio tampering detection and recovery*, *Multimedia Tools and Applications*, 2022, 81: 17729–17746. DOI: [10.1007/s11042-022-12719-0](https://doi.org/10.1007/s11042-022-12719-0)。
-- **替代数据集**：LibriSpeech（Panayotov et al., ICASSP 2015）公开语音子集及公开 CET4 听力材料。因版权与存储体积限制，原始论文 PDF、课程材料及音频语料均不随代码仓库分发。
+- **替代数据集**：LibriSpeech（Panayotov et al., ICASSP 2015）公开语音子集及公开 CET4 听力材料。因版权与存储体积限制，原始论文 PDF、课程材料及音频语料均不随代码仓库分发；本方法为纯 CPU 信号处理算法，无模型权重，实验产物与发布包可由公开数据按 `docs/EXPERIMENTS.md` 重建（发布包哈希见 `outputs/` 同名 `.sha256`）。
 - **代码仓库**：<https://github.com/yuluo-xc/N036_audio_lab>

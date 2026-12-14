@@ -40,9 +40,17 @@ def create_app(workdir="outputs/web"):
     password = os.environ.get("N036_PASSWORD")
     username = os.environ.get("N036_USER", "n036")
 
+    public_headers = {"Access-Control-Allow-Origin": "*",
+                      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                      "Access-Control-Allow-Headers": "Content-Type",
+                      "Access-Control-Max-Age": "600"}
+
     @app.middleware("http")
     async def protection(request, call_next):
-        if password:
+        platform = request.url.path == "/platform" or request.url.path.startswith("/platform/")
+        if platform and request.method == "OPTIONS":
+            return JSONResponse({}, status_code=204, headers=public_headers)
+        if password and not platform:
             header = request.headers.get("authorization", "")
             try:
                 scheme, encoded = header.split(" ", 1)
@@ -52,17 +60,23 @@ def create_app(workdir="outputs/web"):
                 return JSONResponse({"detail":"authentication required"}, 401, headers={"WWW-Authenticate":"Basic"})
         if request.method == "POST":
             origin = request.headers.get("origin")
-            if origin and urlsplit(origin).netloc != request.headers.get("host"):
+            if origin and not platform and urlsplit(origin).netloc != request.headers.get("host"):
                 return JSONResponse({"detail":"cross-origin write refused"}, 403)
             length = request.headers.get("content-length")
-            if length is None: return JSONResponse({"detail":"Content-Length required"}, 411)
+            if length is None:
+                return JSONResponse({"error" if platform else "detail": "Content-Length required"}, 411,
+                                    headers=public_headers if platform else None)
             try: valid_length = 0 <= int(length) <= MAX_UPLOAD
             except ValueError: valid_length = False
-            if not valid_length: return JSONResponse({"detail":"request too large (16 MiB max)"}, 413)
+            if not valid_length:
+                return JSONResponse({"error" if platform else "detail": "request too large (16 MiB max)"}, 413,
+                                    headers=public_headers if platform else None)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Cache-Control"] = "no-store"
+        if platform:
+            for key, value in public_headers.items(): response.headers[key] = value
         return response
 
     def job_path(job_id):
@@ -184,6 +198,51 @@ def create_app(workdir="outputs/web"):
         if not p.is_file() or job not in p.resolve().parents: raise HTTPException(404)
         if p.suffix in (".wav", ".png"): return FileResponse(p)
         return FileResponse(p, filename=p.name)
+
+    # ---- Public adapter for the algorithm research platform (contract 1.0). ----
+    # Deliberately unauthenticated (no cookies, no API keys) and CORS-enabled:
+    # the platform page calls POST /platform/process, then GETs /platform/files/...
+    # from a different origin.  The local-first UI under /api/* keeps Basic auth.
+    def platform_execute(function):
+        if not lock.acquire(blocking=False):
+            raise HTTPException(429, "算法服务正忙，请稍后重试")
+        try:
+            with threadpool_limits(limits=1): return json_ready(function())
+        except HTTPException:
+            raise
+        except AttackUnavailable as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except (ValueError, RuntimeError, KeyError, OSError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+        finally: lock.release()
+
+    @app.post("/platform/process")
+    def platform_process(audio: UploadFile = File(...), method_id: str = Form(""), parameters: str = Form("{}")):
+        from .platform_adapter import PLATFORM_METHOD_ID, parse_parameters, run_platform_job
+        def work():
+            if method_id not in ("", PLATFORM_METHOD_ID):
+                raise ValueError(f"未知的方法 ID：{method_id}（本接口只提供 {PLATFORM_METHOD_ID}）")
+            params = parse_parameters(parameters)
+            job = new_job(); src = job/"source.bin"
+            upload_to(audio, src)
+            result = run_platform_job(src, job, params)
+            token = job.name
+            return {"message": result["message"],
+                    "artifacts": [{"kind": a["kind"], "label": a["label"], "filename": a["filename"],
+                                   "url": f"files/{token}/{a['name']}"} for a in result["artifacts"]]}
+        try:
+            return platform_execute(work)
+        except HTTPException as exc:
+            return JSONResponse({"error": str(exc.detail)}, status_code=exc.status_code)
+
+    @app.get("/platform/files/{job_id}/{filename}")
+    def platform_file(job_id: str, filename: str):
+        from .platform_adapter import PUBLIC_FILES
+        job = job_path(job_id)
+        if filename not in PUBLIC_FILES or not (job/filename).is_file():
+            raise HTTPException(404)
+        if filename.endswith(".json"): return FileResponse(job/filename, filename=filename)
+        return FileResponse(job/filename)
 
     app.mount("/static", StaticFiles(directory=static), name="static")
     return app
