@@ -118,8 +118,8 @@
 | 信号处理鲁棒性探索 | `outputs/robustness_3209_30726/` | 15 case（1 样本 × 15 处理/攻击） |
 | 组阈值策略对比 | `outputs/threshold_3807_31605/` | 10 case（1 样本 × 2 策略 × 5 密度） |
 | 流程冒烟测试 | `outputs/smoke_101_21860/` | 12 case（3 样本 × 4 攻击） |
-| 三预设全量验证 | `outputs/finalval_{test,cet4}_{pf,balanced,recovery}/` | 777 case（`test` 24 段 + `cet4` 13 段 × 3 预设 × 7 攻击） |
-| QR 正交化对照 & 现行 `best_recovery` 全量复核 | `outputs/ortho_{test,cet4}_{off,on}/` | `test` 168 case / `cet4` 91 case（其中 `ortho_*_on` 即现行 `best_recovery` 全量结果） |
+| 三预设全量验证 | `outputs/finalval_{test,cet4}_{pf,balanced,recovery}/` | 777 case（`test` 24 段 + `cet4` 13 段 × 3 预设 × 7 攻击；现行 `best_recovery` 行取 `ortho_*_on`，见下行） |
+| QR 正交化对照 & 现行 `best_recovery` 全量复核 | `outputs/ortho_{test,cet4}_{off,on}/` | `test` 168 case / `cet4` 91 case（其中 `ortho_*_on` 即现行 `best_recovery` 全量结果；`finalval_*_recovery` 为 2026-12-02 旧版强档快照，仅作对照） |
 | 8 kHz 重采样误报复核 | 并入 `outputs/finalval_{test,cet4}_{pf,balanced,recovery}/` 的 `rs8` 攻击列 | 全量 777 已含 8 kHz，不再单独保留旧目录 |
 | MP3 128 kbps 与盲增益验证 | `outputs/codec128_*`（历史对照另见归档目录） | `test` 144 case / `cet4` 78 case |
 | STOI 语音感知试测 | `outputs/speech_metrics_test_182542/` | 9 case（STOI 实测） |
