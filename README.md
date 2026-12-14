@@ -19,7 +19,7 @@
 | **篡改内容恢复** | **显著低于论文**：20% 随机帧破坏下全局恢复 SNR 为 **7.25 dB**（论文同口径引用值为 40.45 dB），局部损坏区增益约 +0.05 dB | [项目报告](docs/PROJECT_REPORT.md) §3.4.3 |
 | **恢复瓶颈根因分析** | **定量查明主因**：失败主因并非方程欠定，而是 **8 bit 量化误差被接近方阵的病态子矩阵放大约 200 倍**；超定方程使用无量化真值可完美恢复，使用 8 bit 量化值解误差达 158%，将位宽提至 16 bit 可降至 2% | [项目报告](docs/PROJECT_REPORT.md) §4.2 |
 | **半脆弱性（抗良性处理）** | **未能达成并发现原论文判据漏洞**：基线在 MP3 64 kbps 转码与 8 kHz 重采样下均出现 **100% 误报**；即使按论文最优 BER = 0.12，在逐位一致判据下每帧 80 bit 全对概率仅 $(1-0.12)^{80} \approx 3.6\times10^{-5}$，必然误报 | [项目报告](docs/PROJECT_REPORT.md) §4.3 |
-| **结构改进方案（`best_balanced`）** | 提出 **3 级 DWT 分离载荷 + 大 $M$（0–2.7 kHz 全覆盖）+ QR 行正交化 + 盲编码增益搜索**：8 kHz 重采样误报降至 27.4%（test）/ 10.0%（CET4），16 kHz 降至 0% / 3.3%，MP3 128 kbps 误报降至 11.4% / 17.5%，恢复增益提升至 +1.94 / +10.21 dB；MP3 64 kbps 误报仍约 70%–72% | [项目报告](docs/PROJECT_REPORT.md) §4.4–§4.5 |
+| **结构改进方案（`best_recovery`）** | 提出 **3 级 DWT 分离载荷 + 大 $M$（0–2.7 kHz 全覆盖）+ QR 行正交化 + 盲编码增益搜索**：8 kHz 重采样误报降至 27.4%（test）/ 10.0%（CET4），16 kHz 降至 0% / 3.3%，MP3 128 kbps 误报降至 11.4% / 17.5%，恢复增益提升至 +1.94 / +10.21 dB；MP3 64 kbps 误报仍约 70%–72% | [项目报告](docs/PROJECT_REPORT.md) §4.4–§4.5 |
 
 ---
 
@@ -66,8 +66,8 @@ py -3.11 -m venv .venv
 | 预设名称 | 定位与适用场景 | 核心参数配置 | 实测表现（LibriSpeech test / CET4） |
 |---|---|---|---|
 | `paper_faithful`（默认） | **基准复现**：最贴近论文主结构（2 级 DWT、$M=88$、$k=100$、8 bit），`grouping=permuted`、`index_mode=keyed`、`recovery_solver=lasso` | 帧长 884 点、组阈值 $\delta=3$、$q=2.5$、$R_{\max}=128$ | 嵌入 SNR 28.29 / 32.36 dB；帧级召回 1.000；20% 破坏增益 +0.09 / +0.25 dB；8 kHz 重采样误报 100% |
-| `best_recovery` | **极限恢复**：缩小频率范围（0–1073 Hz），提高参考值密度与量化精度 | 2 级 DWT、$M=44$、$k=160$、10 bit、$q=3.5$、$R_{\max}=512$、组阈值 0 | 嵌入 SNR 25.53 / 29.60 dB；20% 破坏增益 **+1.15 / +8.29 dB**；40% 增益 +0.94 / +4.45 dB；8 kHz 误报 100% |
-| `best_balanced` | **综合推荐**：3 级 DWT、24 bit 检测码独存 `cA3`（`split_payload`）、覆盖 0–2.7 kHz、QR 行正交化与盲增益搜索 | 帧长 880 点、$M=110$、$k=400$、8 bit、$q=3.5$、$R_{\max}=128$、容差 6 | 嵌入 SNR 22.33 / 26.40 dB；20% 破坏增益 **+1.94 / +10.21 dB**；8 kHz 误报 **27.4% / 10.0%**；16 kHz 误报 **0% / 3.3%** |
+| `best_balanced` | **均衡折中**：缩小频率范围（0–1073 Hz），提高参考值密度与量化精度 | 2 级 DWT、$M=44$、$k=160$、10 bit、$q=3.5$、$R_{\max}=512$、组阈值 0 | 嵌入 SNR 25.53 / 29.60 dB；20% 破坏增益 **+1.15 / +8.29 dB**；40% 增益 +0.94 / +4.45 dB；8 kHz 误报 100% |
+| `best_recovery` | **恢复最佳（综合推荐）**：3 级 DWT、24 bit 检测码独存 `cA3`（`split_payload`）、覆盖 0–2.7 kHz、QR 行正交化与盲增益搜索 | 帧长 880 点、$M=110$、$k=400$、8 bit、$q=3.5$、$R_{\max}=128$、容差 6 | 嵌入 SNR 22.33 / 26.40 dB；20% 破坏增益 **+1.94 / +10.21 dB**；8 kHz 误报 **27.4% / 10.0%**；16 kHz 误报 **0% / 3.3%** |
 
 ---
 
@@ -83,7 +83,7 @@ python -m audio_watermark doctor
 python -m audio_watermark demo --out outputs\d1
 
 # 单文件全流程独立调用
-python -m audio_watermark embed   --input in.wav --out out\ --preset best_balanced
+python -m audio_watermark embed   --input in.wav --out out\ --preset best_recovery
 python -m audio_watermark attack  --input out\watermarked.wav --metadata out\metadata.json --out out\atk --kind random_frames --ratio 0.2
 python -m audio_watermark detect  --input out\atk\attacked.wav --metadata out\metadata.json --out out\recv
 python -m audio_watermark recover --input out\atk\attacked.wav --metadata out\metadata.json --out out\recv --force
@@ -111,7 +111,7 @@ python -m audio_watermark serve --port 8000
 ```text
 N036_audio_lab/
 ├─ audio_watermark/          # 核心 Python 包（20 个 .py 模块，共 2,669 行）
-│  ├─ presets/               # 3 个主推算法预设（paper_faithful / best_recovery / best_balanced）
+│  ├─ presets/               # 3 个主推算法预设（paper_faithful / best_balanced / best_recovery）
 │  └─ static/                # Web 前端静态资源（index.html / app.js / style.css）
 ├─ configs/                  # 11 个批量实验套件配置（JSON）
 ├─ docs/                     # 项目文档中心
