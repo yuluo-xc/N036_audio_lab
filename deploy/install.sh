@@ -125,7 +125,9 @@ CPUQuota=200%
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
-systemctl enable --now n036.service
+systemctl enable n036.service
+# 关键：`enable --now` 不会重启已在运行的服务，旧进程会继续用旧代码；必须显式 restart
+systemctl restart n036.service
 sleep 3
 systemctl is-active --quiet n036.service || { journalctl -u n036 -n 40 --no-pager; die "服务启动失败"; }
 
