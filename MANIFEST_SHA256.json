@@ -71,7 +71,7 @@
   "scripts/analysis/probe_snr_neutral.py": "721b640c024f897b0960976820949411b8b50fc8c25f9cd1ac11c76a79e25537",
   "scripts/analysis/solver_direct_compare.py": "807eacdeb9f3ffcf144f737af9625d12c998a8f566fae3ecb6bf6bb5632787b7",
   "scripts/analysis/verify_rms.py": "fecaed69300689cd47b55b9f675352363c95e5e109efefa38c814b870aa35fba",
-  "scripts/make_platform_samples.py": "ab1793ddd38f2b6ee3a9837392b64cda14fd7529d1d272f211669e5f934608c2",
+  "scripts/make_platform_samples.py": "92d2b29c8d4808bd5b29423f925020b66994b266610a20bf23b27c8d0ccdd66a",
   "scripts/make_release.py": "2ba858d4f27df6e761402bedb156d59f54d5f9a68031b2904dcea9f237b53dd5",
   "scripts/verify_browser.py": "52365c00c4c64112cf8355f9819ff5e7402630d6ff67f9fa3c5f76602e7e9369",
   "scripts/verify_release.py": "839a593faed87666c9ccad40e4541ab40121bf91ed7aad376975e452ff0a59b6",
