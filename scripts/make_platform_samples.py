@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TEST_SOURCE = ROOT / "data" / "prepared_test" / "audio" / "002eabe29df5f71c.wav"
 CET4_SOURCE = ROOT / "data" / "prepared_cet4" / "audio" / "d3bb9bfdf764a7a8.wav"
 AMPLIFY = 1.9
-METHOD = "group_36_audio_watermark"
+METHOD = "group_n036_audio_watermark"
 RUNS = {
     "run1": {"preset": "best_recovery", "tamper_type": "zero_range", "tamper_start": 0.3, "tamper_end": 0.6},
     "run2": {"preset": "best_recovery", "tamper_type": "random_frames", "tamper_ratio": 0.2},

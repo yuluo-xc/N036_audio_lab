@@ -20,7 +20,7 @@ from .io import json_ready, read_audio, save_json
 from .pipeline import (attack_file, blind_codec_gain, embed_file, evaluate_case,
                        preset, receive_file)
 
-PLATFORM_METHOD_ID = "group_36_audio_watermark"
+PLATFORM_METHOD_ID = "group_n036_audio_watermark"
 PRESET_NAMES = ("paper_faithful", "best_balanced", "best_recovery")
 TAMPER_TYPES = ("zero_range", "random_frames", "replace", "none")
 MAX_SECONDS = 30

@@ -56,7 +56,7 @@ py -3.11 -m venv .venv
 
 - **华为云 ECS 在线演示**：<http://124.70.92.208:8000>（已启用 Basic 认证，用户名 `n036`，口令由部署者在服务器 `/etc/n036/n036.env` 中维护；演示实例**计划运行至 2027-03-31**（云主机到期），期间可能按需启停；到期后可按下方“一键部署脚本”或本地 `03_web.cmd` 自建同一服务）
 - **一键部署脚本**：在 Ubuntu 24.04 上克隆仓库后执行 `sudo bash deploy/install.sh`，即可自动安装依赖、配置 systemd 服务与 Basic 认证。详见 [docs/DEPLOY.md](docs/DEPLOY.md)。
-- **算法研究平台接入**：课程「算法研究前端」平台通过公开端点 `POST /platform/process` 调用本方法（免 Basic 认证、开放 CORS、结果文件白名单），方法 ID `group_36_audio_watermark`；本组 Fork 提交仓库与提交说明见 <https://github.com/yuluo-xc/algorithm_research_frontend>（提交分支 `group_36_submission`）。端点、参数与本地校验方式见 [docs/DEPLOY.md](docs/DEPLOY.md) 第 5 节。
+- **算法研究平台接入**：课程「算法研究前端」平台通过公开端点 `POST /platform/process` 调用本方法（免 Basic 认证、开放 CORS、结果文件白名单），方法 ID `group_n036_audio_watermark`；本组 Fork 提交仓库与提交说明见 <https://github.com/yuluo-xc/algorithm_research_frontend>（提交分支 `group_n036_submission`）。端点、参数与本地校验方式见 [docs/DEPLOY.md](docs/DEPLOY.md) 第 5 节。
 - **数据与权重声明**：本方法为纯 CPU 信号处理算法，**无模型权重**；原始音频语料、实验产物（`outputs/`、`data/`）与发布压缩包因体积与版权原因不随 Git 仓库分发，可由公开数据集按 [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) 重建；发布包 `N036_audio_lab_20261215_public.zip` 的字节数与 SHA-256 记于 `outputs/` 同名 `.sha256`，独立解压验证见报告附录 C.3。
 
 ---

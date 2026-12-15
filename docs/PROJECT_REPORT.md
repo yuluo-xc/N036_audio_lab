@@ -267,7 +267,7 @@
   - **命令行（`cli.py`）**：提供 `doctor / demo / embed / attack / detect / recover / prepare / experiment / summarize / serve` 共 10 个子命令，并配套 Windows 一键脚本 `01_setup.cmd`～`04_experiments.cmd`。
   - **Web 演示系统（`web.py` + `static/`）**：基于 FastAPI 构建，支持音频上传/合成示例、指定区间或随机帧攻击、盲检测帧级定位表、恢复对比播放与波形/频谱四联图展示；内置 HTTP Basic 认证、单任务 CPU 锁与路径防穿越检查。
   - **云端与容器部署**：提供 `deploy/install.sh`（Ubuntu systemd 一键脚本，已在华为云 ECS 实测通过）、`Dockerfile`、`compose.yaml` 与 `deploy/nginx.conf`。
-  - **算法研究平台适配层（`platform_adapter.py` + `web.py` 的 `/platform/*` 路由）**：按课程「算法研究前端」平台契约提供公开端点 `POST /platform/process` 与结果文件 `GET /platform/files/…`（免 Basic 认证、开放 CORS、结果文件白名单、参数显式校验），复用同一条算法流水线并输出四联图与 `report.json`；契约测试见 `tests/test_platform.py`，平台登记见本组 Fork 仓库（`group_36_submission` 分支）。
+  - **算法研究平台适配层（`platform_adapter.py` + `web.py` 的 `/platform/*` 路由）**：按课程「算法研究前端」平台契约提供公开端点 `POST /platform/process` 与结果文件 `GET /platform/files/…`（免 Basic 认证、开放 CORS、结果文件白名单、参数显式校验），复用同一条算法流水线并输出四联图与 `report.json`；契约测试见 `tests/test_platform.py`，平台登记见本组 Fork 仓库（`group_n036_submission` 分支）。
 
 ---
 

@@ -127,17 +127,17 @@ cd /opt/src && sudo bash deploy/install.sh
 
 | 端点 | 方法 | 说明 |
 |---|---|---|
-| `/platform/process` | POST `multipart/form-data` | 字段：`audio`（音频文件，≤10 MB、≤30 秒）、`method_id`（`group_36_audio_watermark`）、`parameters`（JSON 字符串）。成功返回 `{"message","artifacts":[{kind,label,filename,url}]}`；错误返回 `{"error":"…"}`（400/404/413/422/429/500）。 |
+| `/platform/process` | POST `multipart/form-data` | 字段：`audio`（音频文件，≤10 MB、≤30 秒）、`method_id`（`group_n036_audio_watermark`）、`parameters`（JSON 字符串）。成功返回 `{"message","artifacts":[{kind,label,filename,url}]}`；错误返回 `{"error":"…"}`（400/404/413/422/429/500）。 |
 | `/platform/files/{token}/{filename}` | GET | 公开读取结果文件，白名单：`watermarked.wav`、`attacked.wav`、`recovered.wav`、`detection_recovery.png`、`report.json`。 |
 | `/platform/*` | OPTIONS | CORS 预检（`Access-Control-Allow-Origin: *`）。 |
 
 - **免鉴权、开放 CORS**：平台页面以 `credentials: 'omit'` 跨域调用并直接加载结果 URL；`/api/*` 的 Basic 认证与跨域写拒绝不受影响。
 - **参数**：`preset`（`paper_faithful` / `best_balanced` / `best_recovery`）、`tamper_type`（`zero_range` / `random_frames` / `replace` / `none`）、`tamper_start`、`tamper_end`、`tamper_ratio`（0.05–0.6）；未列出的参数会被显式拒绝（400）。
 - **结果文件**：落在服务 `--workdir`（默认 `outputs/web/`）的 `<token>/` 目录，不自动过期；删除该目录即清理；取消请求不会回滚已写入文件；单任务锁忙时返回 `429 {"error":"算法服务正忙，请稍后重试"}`。
-- **平台登记**：fork 仓库 `public/methods/group_36_audio_watermark.json` 的 `adapter.endpoint` 指向 `http://124.70.92.208:8000/platform/process`；样例由 `scripts/make_platform_samples.py` 经同一 HTTP 契约生成。
+- **平台登记**：fork 仓库 `public/methods/group_n036_audio_watermark.json` 的 `adapter.endpoint` 指向 `http://124.70.92.208:8000/platform/process`；样例由 `scripts/make_platform_samples.py` 经同一 HTTP 契约生成。
 - **本地验证**：`pytest tests/test_platform.py -q`（3 项契约测试）；或启动服务后：
   ```bash
-  curl -F "audio=@sample.wav" -F "method_id=group_36_audio_watermark" \
+  curl -F "audio=@sample.wav" -F "method_id=group_n036_audio_watermark" \
        -F 'parameters={"preset":"best_recovery","tamper_type":"zero_range"}' \
        http://127.0.0.1:8000/platform/process
   ```

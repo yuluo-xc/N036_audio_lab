@@ -12,7 +12,7 @@ from audio_watermark.pipeline import synthetic
 from audio_watermark.web import create_app
 
 ORIGIN = "http://localhost:5173"
-METHOD = "group_36_audio_watermark"
+METHOD = "group_n036_audio_watermark"
 
 
 def _client(tmp_path, **kwargs):
