@@ -54,7 +54,7 @@ py -3.11 -m venv .venv
 
 ### 在线演示与云端部署
 
-- **华为云 ECS 在线演示**：<http://124.70.92.208:8000>（已启用 Basic 认证，用户名 `n036`，口令由部署者在服务器 `/etc/n036/n036.env` 中维护；演示实例可能按需启停）
+- **华为云 ECS 在线演示**：<http://124.70.92.208:8000>（已启用 Basic 认证，用户名 `n036`，口令由部署者在服务器 `/etc/n036/n036.env` 中维护；演示实例**计划运行至 2027-03-31**（云主机到期），期间可能按需启停；到期后可按下方“一键部署脚本”或本地 `03_web.cmd` 自建同一服务）
 - **一键部署脚本**：在 Ubuntu 24.04 上克隆仓库后执行 `sudo bash deploy/install.sh`，即可自动安装依赖、配置 systemd 服务与 Basic 认证。详见 [docs/DEPLOY.md](docs/DEPLOY.md)。
 - **算法研究平台接入**：课程「算法研究前端」平台通过公开端点 `POST /platform/process` 调用本方法（免 Basic 认证、开放 CORS、结果文件白名单），方法 ID `group_36_audio_watermark`；本组 Fork 提交仓库与提交说明见 <https://github.com/yuluo-xc/algorithm_research_frontend>（提交分支 `group_36_submission`）。端点、参数与本地校验方式见 [docs/DEPLOY.md](docs/DEPLOY.md) 第 5 节。
 - **数据与权重声明**：本方法为纯 CPU 信号处理算法，**无模型权重**；原始音频语料、实验产物（`outputs/`、`data/`）与发布压缩包因体积与版权原因不随 Git 仓库分发，可由公开数据集按 [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) 重建；发布包 `N036_audio_lab_20261215_public.zip` 的字节数与 SHA-256 记于 `outputs/` 同名 `.sha256`，独立解压验证见报告附录 C.3。
@@ -152,6 +152,7 @@ N036_audio_lab/
 - **Python 与依赖**：必须使用 64 位 Python 3.11 或 3.12；版本组合见 `pyproject.toml` 与 `constraints-tested.txt`。单进程、BLAS 单线程运行，无需 GPU。
 - **可选扩展**：FFmpeg 用于 MP3 / AAC / Opus 编码攻击（缺失时对应实验自动记为 `skipped`）；`pip install -e ".[speech]"` 可安装 STOI/PESQ 感知评测库（Windows 安装 `pesq` 需 C++ 编译环境）。
 - **网页安全边界**：默认仅监听 `127.0.0.1`；若需绑定非回环地址（如 `0.0.0.0`），程序强制要求设置 `N036_PASSWORD` 启用 Basic 认证。单次上传限制 16 MiB、音频最长 30 秒，内置单任务队列（并发请求返回 HTTP 429）。
+- **输入格式与时长限制**：音频统一经 `libsndfile`（soundfile）解码，支持 **WAV / FLAC / MP3 / OGG / AIFF** 等常见格式；**不支持 M4A / AAC / AMR / WMA** 等需 ffmpeg 解码的容器（FFmpeg 仅用于生成 MP3/AAC/Opus 攻击实验，不参与输入解码）。平台端点与网页：时长 **≤30 秒**、单文件 **≤10 MB**（平台）/ 单次上传 **≤16 MiB**（本地网页）；本地 CLI 默认上限 **120 秒**。接收端要求 44.1 kHz 单声道（平台/网页会自动重采样与混单；CLI `detect`/`recover` 需输入已是 44.1 kHz 单声道）。
 - **已知未实现项**：真实删除/插入引起的帧网格失步盲重同步；低码率有损编码（如 MP3/AAC 64 kbps）下的完全抗误报；人工 ABX / MOS 主观听测；Docker 镜像构建实测与生产级 HTTPS/反向代理部署（仓库已提供配置模板）。
 
 ### 常见故障排查

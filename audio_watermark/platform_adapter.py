@@ -83,6 +83,20 @@ def parse_parameters(raw):
     return out
 
 
+def _describe_audio_error(exc):
+    """把底层解码/校验异常翻译成面向平台用户的中文说明。"""
+    text = str(exc)
+    low = text.lower()
+    if ("format not recognised" in low or "unknown format" in low
+            or "error opening" in low or "libsndfile" in low):
+        return ("无法读取该音频文件：请使用 WAV / FLAC / MP3 / OGG / AIFF 等常见格式"
+                "（不支持 M4A / AAC / AMR / WMA 等需要 ffmpeg 的容器）；"
+                "单文件 ≤10 MB、时长 ≤30 秒。")
+    if "non-empty" in low or "channels" in low or "30s" in low:
+        return "音频不可用：需为非空、时长 ≤30 秒、声道数 ≤8 的文件（建议 5 秒左右短语音）。"
+    return f"无法读取音频文件：{text}"
+
+
 def _tamper_spec(params, duration):
     kind = params["tamper_type"]
     if kind == "none":
@@ -127,7 +141,10 @@ def run_platform_job(source, job, params):
     """
     job = Path(job)
     cfg = preset(params["preset"])
-    x, sr, conversion = read_audio(source, prepare=True, target_sr=cfg.sr, max_seconds=MAX_SECONDS)
+    try:
+        x, sr, conversion = read_audio(source, prepare=True, target_sr=cfg.sr, max_seconds=MAX_SECONDS)
+    except Exception as exc:
+        raise PlatformInputError(_describe_audio_error(exc)) from exc
     duration = len(x) / float(cfg.sr)
     spec = _tamper_spec(params, duration)
 

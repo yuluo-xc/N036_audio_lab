@@ -80,7 +80,7 @@
 | 层级 | 模块文件 | 核心函数 / 类 | 职责说明 |
 |---|---|---|---|
 | **配置与 I/O** | `config.py` | `Config`、`from_dict`、`fingerprint` | 参数真源、边界校验、容量校验与 SHA-256 指纹 |
-| | `io.py` | `read_audio`、`write_audio`、`save_json` | WAV/FLAC 读写、头空间保护、PCM16/24/FLOAT 导出 |
+| | `io.py` | `read_audio`、`write_audio`、`save_json` | libsndfile 解码（WAV/FLAC/MP3/OGG/AIFF 等）、头空间保护、WAV（PCM16/24/FLOAT）导出 |
 | **信号原语** | `framing.py` | `pad_signal`、`frame_order`、`split_groups` | 补零对齐、置乱/跨步分组、时间轴与逻辑槽位映射 |
 | | `transform.py` | `dct_group`、`dwt_forward`、`qim_embed` | DCT-II、多级 DWT、QIM 嵌入/提取、keyed/能量选位 |
 | | `quantize.py` | `quantize`、`dequantize`、`adaptive_q` | 标量均匀量化、饱和截断与中点反量化 |

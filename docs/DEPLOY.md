@@ -22,7 +22,7 @@
 - 默认仅监听 `127.0.0.1:8000`，完全离线运行，不依赖外部 CDN 或网络接口。
 - 每次 Web 操作的中间文件保存在 `outputs/web/<32位随机任务ID>/`，可随时手动清理（切勿误删 `data/` 目录）。
 - 若 8000 端口被占用，可通过 `--port 8001` 或设置环境变量 `N036_PORT=8001` 更换端口。
-- 资源限制：单次上传上限 **16 MiB**，音频时长上限 **30 秒**，服务端采用单任务锁机制（并发请求将返回 HTTP 429 提示排队）。
+- 资源限制：单次上传上限 **16 MiB**，音频时长上限 **30 秒**，服务端采用单任务锁机制（并发请求将返回 HTTP 429 提示排队）；输入音频经 `libsndfile` 解码，支持 **WAV / FLAC / MP3 / OGG / AIFF** 等，**M4A / AAC / AMR / WMA** 不支持。
 
 **界面实测记录**：经 `scripts/verify_browser.py`（Playwright 无头浏览器）验证，`sample → attack → detect → recover` 完整流程正常，页面可正确渲染 4 个音频播放控件及波形/频谱图，JS 运行零报错，在 1280px 桌面端与 390px 移动端视口下均无横向溢出。
 
@@ -141,6 +141,8 @@ cd /opt/src && sudo bash deploy/install.sh
        -F 'parameters={"preset":"best_recovery","tamper_type":"zero_range"}' \
        http://127.0.0.1:8000/platform/process
   ```
+- **输入边界**：`audio` 经 `libsndfile` 解码，支持 WAV / FLAC / MP3 / OGG / AIFF 等；**M4A / AAC / AMR / WMA 不支持**（返回 `400 {"error":"无法读取该音频文件：…"}`）；单文件 ≤10 MB、时长 ≤30 秒；内部统一重采样到 44.1 kHz 单声道。
+- **在线时限**：演示实例为课程项目云主机，**计划运行至 2027-03-31**（云主机到期后端点不可用；届时按 §1 或 README 的 `03_web.cmd` / `deploy/install.sh` 本地/自建部署）。
 - **云端同步**：在云主机上重装（install.sh 会把代码从 `/opt/src` 同步到安装目录并重启服务）：
   ```bash
   ssh root@124.70.92.208
